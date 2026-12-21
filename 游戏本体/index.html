@@ -9,6 +9,21 @@
   <div id="app">
     <canvas id="game-canvas"></canvas>
 
+    <!-- Bullet-Time Slow-Mo Focus Vignette -->
+    <div id="slowmo-vignette" class="hidden"></div>
+
+    <!-- Floating 3D-Tracked Jump-Smash Charge Gauge -->
+    <div id="smash-charge-hud" class="hidden">
+      <div class="charge-title">
+        <span id="charge-zone-label">蓄力 CHARGE</span>
+        <span id="charge-kmh-preview">260 km/h</span>
+      </div>
+      <div class="charge-track">
+        <div class="charge-sweet-zone"><span>MAX</span></div>
+        <div class="charge-fill" id="charge-fill"></div>
+      </div>
+    </div>
+
     <!-- Top Scoreboard HUD -->
     <header id="hud-top">
       <div class="score-pill">
@@ -19,7 +34,7 @@
           <span class="score" id="score-player">0</span>
         </div>
         <div class="score-center">
-          <div class="match-meta" id="match-meta">11分制 · 单打</div>
+          <div class="match-meta" id="match-meta">11分制 · 爽快慢节奏</div>
           <div class="rally-badge" id="rally-badge">回合 0</div>
         </div>
         <div class="player-tag player-ai">
@@ -31,9 +46,10 @@
       </div>
 
       <div class="hud-actions">
+        <span id="net-ping-badge" class="ping-badge hidden">🟢 12ms</span>
         <button id="btn-sound" class="icon-btn" title="音效开关">🔊</button>
         <button id="btn-restart" class="icon-btn" title="重新开始">↻ 重开</button>
-        <button id="btn-menu" class="icon-btn" title="切换角色/菜单">☰ 选人/菜单</button>
+        <button id="btn-menu" class="icon-btn" title="切换角色/联机/菜单">☰ 模式/选人</button>
       </div>
     </header>
 
@@ -41,9 +57,9 @@
     <div id="shot-telemetry" class="hidden">
       <div class="telemetry-top">
         <span id="telemetry-sig" class="sig-pill hidden">★ 招牌技</span>
-        <span id="telemetry-type">头顶突击杀 ROUND-HEAD SMASH</span>
+        <span id="telemetry-type">头顶暴杀 ROUND-HEAD SMASH</span>
       </div>
-      <div id="telemetry-speed">332 km/h</div>
+      <div id="telemetry-speed">392 km/h</div>
     </div>
 
     <!-- Center Callout Banner -->
@@ -76,23 +92,27 @@
 
       <div class="controls-strip">
         <div class="ctrl-item"><span class="key-cap">WASD</span> 步法</div>
-        <div class="ctrl-item"><span class="key-cap">Shift</span> 冲刺跨步</div>
-        <div class="ctrl-item"><span class="key-cap">左键</span> 高远 / 平抽 / 网前推压</div>
-        <div class="ctrl-item"><span class="key-cap">右键</span> 劈吊 / 展搓·勾对角 / 接杀挡网</div>
-        <div class="ctrl-item"><span class="key-cap">空格</span> 跳杀 / 封网扑杀 / 低点挑球</div>
-        <div class="ctrl-item"><span class="key-cap">E</span> 突击点杀·平高·停顿假动作</div>
+        <div class="ctrl-item"><span class="key-cap">Shift</span> 冲刺</div>
+        <div class="ctrl-item"><span class="key-cap">左键</span> 高远/平抽/推压</div>
+        <div class="ctrl-item"><span class="key-cap">右键</span> 劈吊/搓勾/挡网</div>
+        <div class="ctrl-item highlight-ctrl"><span class="key-cap gold-cap">长按空格</span> 滞空蓄力暴杀!</div>
+        <div class="ctrl-item"><span class="key-cap">E</span> 点杀·平高·假动作</div>
       </div>
     </footer>
 
-    <!-- Start / Character Selection Overlay -->
+    <!-- Start / Character Selection / Online Multiplayer Overlay -->
     <div id="menu-overlay">
       <div class="menu-card wide-card">
         <div class="menu-header">
           <div>
-            <div class="brand-badge">AERO SHUTTLE 3D · LEGENDS EDITION</div>
+            <div class="brand-badge">AERO SHUTTLE 3D · LEGENDS &amp; ONLINE</div>
             <h1>羽毛球传奇竞技模拟器</h1>
           </div>
-          <p class="subtitle">16关节拟真动作 · 15种真实羽球细腻技术 · 传奇球星打法与招牌绝技</p>
+          <!-- Mode Switcher Tabs: Single-Player vs 1v1 Online PvP -->
+          <div class="mode-tabs" id="mode-tabs">
+            <button data-mode="single" class="active">🏆 单人挑战 AI</button>
+            <button data-mode="online">🌐 1v1 联机对战</button>
+          </div>
         </div>
 
         <div class="menu-grid">
@@ -120,37 +140,84 @@
             </div>
           </div>
 
-          <!-- Right Column: Opponent Picker, Match Settings & Technique Guide -->
+          <!-- Right Column: Single-Player Settings OR Online Room Lobby -->
           <div class="settings-panel">
-            <div class="panel-title">选择 AI 对手球星 <span class="hand-pill" id="ai-style-pill">弹簧步法 · 变速突击点杀</span></div>
-            <div class="char-grid compact-grid" id="ai-char-grid"></div>
+            <!-- SINGLE PLAYER PANEL -->
+            <div id="single-mode-panel">
+              <div class="panel-title">选择 AI 对手球星 <span class="hand-pill" id="ai-style-pill">李宗伟 · 弹簧步法</span></div>
+              <div class="char-grid compact-grid" id="ai-char-grid"></div>
 
-            <div class="settings-row">
-              <div class="menu-section">
-                <label>AI 竞技强度</label>
-                <div class="seg-group" id="difficulty-group">
-                  <button data-diff="easy">休闲</button>
-                  <button data-diff="medium" class="active">竞技</button>
-                  <button data-diff="hard">大师</button>
+              <div class="settings-row">
+                <div class="menu-section">
+                  <label>AI 竞技强度（影响极限接杀球速）</label>
+                  <div class="seg-group" id="difficulty-group">
+                    <button data-diff="easy">休闲</button>
+                    <button data-diff="medium" class="active">竞技</button>
+                    <button data-diff="hard">大师</button>
+                  </div>
                 </div>
-              </div>
 
-              <div class="menu-section">
-                <label>比赛分制</label>
-                <div class="seg-group" id="points-group">
-                  <button data-pts="11" class="active">11 分快赛</button>
-                  <button data-pts="21">21 分标准赛</button>
+                <div class="menu-section">
+                  <label>比赛分制</label>
+                  <div class="seg-group" id="points-group">
+                    <button data-pts="11" class="active">11 分快赛</button>
+                    <button data-pts="21">21 分标准赛</button>
+                  </div>
                 </div>
               </div>
             </div>
 
+            <!-- ONLINE 1V1 MULTIPLAYER LOBBY PANEL -->
+            <div id="online-mode-panel" class="hidden">
+              <div class="panel-title">
+                <span>1v1 实时房间联机（支持双开网页 / 局域网 / 云端）</span>
+                <span class="hand-pill" id="online-status-pill">未连接房间</span>
+              </div>
+
+              <div class="online-card">
+                <div class="online-server-row">
+                  <input id="input-ws-url" type="text" placeholder="服务器地址（留空默认连当前主机 /ws）" />
+                </div>
+
+                <div class="online-actions-row">
+                  <button id="btn-create-room" class="secondary-btn">＋ 创建 4 位房间码</button>
+                  <div class="join-group">
+                    <input id="input-room-code" type="text" maxlength="4" placeholder="输入房间码" />
+                    <button id="btn-join-room" class="secondary-btn">加入</button>
+                  </div>
+                </div>
+
+                <div id="lobby-room-box" class="lobby-room-box hidden">
+                  <div class="room-code-banner">
+                    <span>房间码：</span>
+                    <strong id="lobby-code-display">----</strong>
+                    <span id="lobby-role-tag" class="role-pill">房主</span>
+                  </div>
+                  <div class="vs-preview">
+                    <span id="lobby-you-name">你：林丹</span>
+                    <em>VS</em>
+                    <span id="lobby-peer-name">等待好友加入...</span>
+                  </div>
+                </div>
+                <div id="online-msg" class="online-msg">提示：本机开两个浏览器标签页或同局域网设备输入本机 IP:5173 即可直接联机对打！</div>
+              </div>
+            </div>
+
+            <!-- Shared Pace Control & Smash Charge Guide -->
+            <div class="menu-section" style="margin-bottom: 10px;">
+              <label>球速节奏（慢化飞行提升多拍拉吊与突击爽感）</label>
+              <div class="seg-group" id="pace-group">
+                <button data-pace="arcade" class="active">爽快慢节奏 (推荐)</button>
+                <button data-pace="balanced">均衡竞技</button>
+                <button data-pace="realistic">拟真原速</button>
+              </div>
+            </div>
+
             <div class="tech-guide-box">
-              <div class="guide-title">真实羽球细腻技术操作（自动结合场上位置与鼠标瞄准）：</div>
+              <div class="guide-title">⚡ 新增【滞空跳杀蓄力】与细腻技术指南：</div>
               <div class="guide-grid">
-                <div><b>后场进攻：</b><code>空格</code> 虾弓跳杀 / 头顶暴杀；<code>E+空格</code> 快速点杀</div>
-                <div><b>后场拉吊：</b><code>左键</code> 高远（<code>E+左键</code> 平高压底角）；<code>右键</code> 滑板劈吊</div>
-                <div><b>网前博弈：</b><code>右键</code> 瞄直线=贴网展搓、瞄斜线=鬼魅勾对角；<code>左键</code> 推压底角</div>
-                <div><b>封网与接杀：</b>网前高球 <code>空格</code> 封网扑杀；接重杀时按 <code>右键</code> 卸力挡网守转攻！</div>
+                <div><b>跳杀蓄力绝杀：</b>高球按住 <code>空格</code> 腾空慢动作拉弓蓄力，在 <b>金色 MAX 区</b> 松手轰出 360~425 km/h 必杀重炮，球速超限 AI 直接望球兴叹！</div>
+                <div><b>拉吊与网前：</b><code>左键</code> 高远/平抽/推压；<code>右键</code> 劈吊/展搓(直线)/勾对角(斜线)/接杀挡网；配合 <code>E</code> 打出点杀·平高·假动作！</div>
               </div>
             </div>
 

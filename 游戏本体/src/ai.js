@@ -8,6 +8,9 @@ export class BadmintonAI {
     this.setDifficulty(difficulty);
     this.reactionTimer = 0;
     this.wrongFootDir = 0;
+    this.isOverwhelmed = false;   // True when player's charged smash is too fast to reach!
+    this.forceFramePop = false;   // True when a blistering body-smash overwhelms AI's racket!
+    this.desperateDiveDone = false;
     this.targetX = 0;
     this.targetZ = -2.85;
     this.serveDelay = 0;
@@ -19,12 +22,44 @@ export class BadmintonAI {
     this.cfg = DIFFICULTY_PRESETS[diffKey] || DIFFICULTY_PRESETS.medium;
   }
 
-  onPlayerHit(shuttle, extraDeceptionDelay = 0) {
+  onPlayerHit(shuttle, extraDeceptionDelay = 0, powerInfo = {}) {
     this.char.triggerSplitStep();
-    this.reactionTimer = this.cfg.reactionDelay + extraDeceptionDelay;
-    // Slight wrong-foot lean if player played a deceptive drop/cross shot
-    if (extraDeceptionDelay > 0.07) {
-      this.wrongFootDir = shuttle.predictedLanding.z > -2.5 ? -1 : 1; // Briefly leans wrong way!
+    this.isOverwhelmed = false;
+    this.forceFramePop = false;
+    this.desperateDiveDone = false;
+
+    const radarKmh = powerInfo.radarKmh || 0;
+    const defRating = this.char.legend?.ratings?.defense ?? 92;
+    // Legends with 100 Defense (Chen Long) withstand slightly faster smashes (+10 km/h)
+    const speedThreshold = (this.cfg.maxReturnableKmh || 336) + (defRating - 92) * 1.25;
+
+    const land = shuttle.predictedLanding;
+    const spreadDist = Math.hypot(land.x - this.char.pos.x, land.z - this.char.pos.z);
+    const inCourtGuess =
+      Math.abs(land.x) <= COURT.HALF_SINGLES + 0.12 &&
+      Math.abs(land.z) <= COURT.HALF_LENGTH + 0.12;
+
+    let speedFreeze = 0;
+
+    // SPEED-OVERWHELM MECHANIC: Charged Jump Smash exceeds AI's human reaction limit!
+    if (radarKmh >= speedThreshold && inCourtGuess) {
+      const excess = radarKmh - speedThreshold;
+      // Placed away from AI's body (> 0.72m), OR absolute 375+ km/h laser (> 0.38m away) -> UNRETURNABLE BLOW-PAST!
+      if (spreadDist > 0.72 || (excess > 26 && spreadDist > 0.38)) {
+        this.isOverwhelmed = true;
+        shuttle.unreturnableSmash = true;
+        shuttle.unreturnableKmh = radarKmh;
+        speedFreeze = 0.18 + Math.min(0.22, excess * 0.004);
+      } else if (excess > 12 && Math.random() < 0.62) {
+        // Blistering body smash right at AI: AI barely gets frame on it -> weak pop-up!
+        this.forceFramePop = true;
+      }
+    }
+
+    this.reactionTimer = this.cfg.reactionDelay + extraDeceptionDelay + speedFreeze;
+
+    if (extraDeceptionDelay > 0.07 && !this.isOverwhelmed) {
+      this.wrongFootDir = land.z > -2.5 ? -1 : 1;
     } else {
       this.wrongFootDir = 0;
     }
@@ -33,9 +68,12 @@ export class BadmintonAI {
   resetForRally() {
     this.reactionTimer = 0;
     this.wrongFootDir = 0;
+    this.isOverwhelmed = false;
+    this.forceFramePop = false;
+    this.desperateDiveDone = false;
     this.targetX = 0;
     this.targetZ = -2.85;
-    this.serveIsShort = Math.random() < 0.72; // Pro singles favors backhand short serve + surprise flicks
+    this.serveIsShort = Math.random() < 0.72;
   }
 
   update(dt, shuttle, player, gameState, onAIShot, onSqueak) {
@@ -51,7 +89,6 @@ export class BadmintonAI {
       if (this.serveDelay <= 0) {
         const isShort = this.serveIsShort;
         const shotType = isShort ? SHOT_TYPES.SERVE_SHORT : SHOT_TYPES.SERVE_HIGH;
-        // Aim into diagonally opposite service box on player's side!
         const diagSign = this.char.pos.x < 0 ? 1 : -1;
         const tx = diagSign * (0.45 + Math.random() * 1.45);
         const tz = isShort ? COURT.SHORT_SERVICE + 0.32 + Math.random() * 0.45 : COURT.HALF_LENGTH - 0.65;
@@ -75,11 +112,13 @@ export class BadmintonAI {
     if (comingToAI) {
       if (this.reactionTimer > 0) {
         this.reactionTimer -= dt;
-        // Brief deceptive wrong-foot hesitation!
         if (this.wrongFootDir !== 0) {
           this.char.updateMovement(dt, 0, this.wrongFootDir * 0.6, false, aiMoveSpeed * 0.45, onSqueak);
           return;
         }
+        // Stunned in place while thunderbolt smash streaks across the net!
+        this.char.updateMovement(dt, 0, 0, false, aiMoveSpeed, onSqueak);
+        return;
       } else {
         this.wrongFootDir = 0;
         const land = shuttle.predictedLanding;
@@ -87,7 +126,6 @@ export class BadmintonAI {
         this.targetZ = THREE.MathUtils.clamp(land.z, -COURT.HALF_LENGTH - 0.6, -0.62);
       }
     } else {
-      // Tactical center recovery (adjust slightly toward straight-line defense of last shot)
       const guardX = shuttle.pos.x * 0.18;
       this.targetX = guardX;
       this.targetZ = -2.75;
@@ -96,15 +134,35 @@ export class BadmintonAI {
     const dx = this.targetX - this.char.pos.x;
     const dz = this.targetZ - this.char.pos.z;
     const distToTarget = Math.hypot(dx, dz);
-    const shouldSprint = comingToAI && distToTarget > 1.55;
+    const shouldSprint = comingToAI && distToTarget > 1.45;
 
     if (distToTarget > 0.12) {
-      this.char.updateMovement(dt, dx, dz, shouldSprint, aiMoveSpeed, onSqueak);
+      this.char.updateMovement(
+        dt,
+        dx,
+        dz,
+        shouldSprint,
+        this.isOverwhelmed ? aiMoveSpeed * 0.72 : aiMoveSpeed,
+        onSqueak
+      );
     } else {
       this.char.updateMovement(dt, 0, 0, false, aiMoveSpeed, onSqueak);
     }
 
-    // Attempt strike when shuttle enters AI's reachable envelope
+    // If overwhelmed by an unreturnable charged smash, perform a late desperate lunge whiff as shuttle streaks past!
+    if (comingToAI && this.isOverwhelmed) {
+      if (!this.desperateDiveDone && shuttle.pos.z < -0.5 && shuttle.pos.y < 1.35) {
+        this.desperateDiveDone = true;
+        this.char.triggerSwing('NET_LUNGE_FINESSE', {
+          doLunge: true,
+          lungeDepth: 1.0,
+          ribbonColor: '#94a3b8',
+        });
+      }
+      return; // Shuttle blows right past AI into the floor!
+    }
+
+    // Normal reach envelope check
     if (comingToAI && shuttle.pos.z < -0.14) {
       const reachRadius = (bonuses.reachRadius || 1.62) * 0.90;
       const maxReachH = bonuses.maxReachHeight || 3.25;
@@ -126,15 +184,27 @@ export class BadmintonAI {
     const jitter = this.cfg.accuracyJitter;
     const aggr = this.cfg.aggressiveness;
 
-    // Evaluate AI position quality (if player stretched the AI wide/low, AI return quality drops!)
+    // Forced weak frame pop-up from blistering body smash!
+    if (this.forceFramePop) {
+      this.forceFramePop = false;
+      const tx = THREE.MathUtils.clamp((Math.random() - 0.5) * 2.2, -2.1, 2.1);
+      const tz = 1.65 + Math.random() * 1.1; // Short juicy mid-front pop-up for player to kill!
+      const solved = solveShotVelocity(sPos, tx, tz, SHOT_TYPES.LIFT, 0.42, bonuses);
+      this.char.triggerSwing('NET_LUNGE_FINESSE', {
+        doLunge: true,
+        lungeDepth: 0.9,
+        ribbonColor: '#94a3b8',
+      });
+      onAIShot(solved.velocity, SHOT_TYPES.LIFT, solved.launchSpeedMps, solved.dragMul, false, true);
+      return;
+    }
+
     const stretchRatio = horizDist / reachRadius;
     const lowPenalty = sPos.y < 0.78 ? (0.78 - sPos.y) * 0.55 : 0;
     const aiQuality = THREE.MathUtils.clamp(0.96 - stretchRatio * 0.32 - lowPenalty, 0.42, 0.98);
 
-    // Local X relative to AI (AI faces +Z, so local -X is Right, local +X is Left)
-    // AI's handDir: +1 righty (forehand at -X, backhand at +X), -1 lefty (forehand at +X, backhand at -X)
     const relX = sPos.x - this.char.pos.x;
-    const backhandOffset = relX * this.char.handDir; // > 0 means on AI's backhand side!
+    const backhandOffset = relX * this.char.handDir;
     const roundHeadLimit = bonuses.roundHeadRange ?? 0.7;
 
     const awaySign = pPos.x > 0.22 ? -1 : pPos.x < -0.22 ? 1 : Math.random() < 0.5 ? -1 : 1;
@@ -152,16 +222,13 @@ export class BadmintonAI {
       shuttle.shotType === SHOT_TYPES.STICK_SMASH ||
       shuttle.shotType === SHOT_TYPES.BACKHAND_SMASH;
 
-    // 1. FRONT-COURT NET ZONE (sPos.z > -2.25)
     if (sPos.z > -2.25) {
       if (sPos.y >= 1.56 && sPos.z > -1.85 && Math.random() < aggr) {
-        // Punish loose high net ball with a Net Kill!
         shotType = SHOT_TYPES.NET_KILL;
         swingAnim = 'NET_KILL';
         tz = 1.6 + Math.random() * 1.6;
         doLunge = true;
       } else if (sPos.y >= 1.06 && Math.random() < 0.68) {
-        // Tight net battle: Spin Net, Cross Net, or deceptive Net Push if player rushes forward!
         if (pPos.z < 2.35 && Math.random() < 0.52) {
           shotType = SHOT_TYPES.NET_PUSH;
           swingAnim = 'NET_LUNGE_FINESSE';
@@ -182,15 +249,12 @@ export class BadmintonAI {
         }
         doLunge = true;
       } else {
-        // Forced low defensive lift from tight net shot!
         shotType = SHOT_TYPES.LIFT;
         swingAnim = 'UNDERHAND_LIFT';
         tz = 5.35 + Math.random() * 1.0;
         doLunge = true;
       }
-    }
-    // 2. SMASH DEFENSE (absorbing player's smash in mid/back court)
-    else if (incomingIsSmash && sPos.y < 1.55) {
+    } else if (incomingIsSmash && sPos.y < 1.55) {
       const blockChance = 0.44 * (bonuses.blockQuality ?? 1.0);
       if (Math.random() < blockChance && aiQuality > 0.52) {
         shotType = SHOT_TYPES.SMASH_BLOCK;
@@ -205,11 +269,8 @@ export class BadmintonAI {
         tz = 5.3 + Math.random() * 1.05;
         doLunge = stretchRatio > 0.5;
       }
-    }
-    // 3. BACKHAND SIDE (when shuttle is past round-the-head comfort zone)
-    else if (backhandOffset > roundHeadLimit && sPos.y > 1.15) {
+    } else if (backhandOffset > roundHeadLimit && sPos.y > 1.15) {
       if (bonuses.canBackhandSmash && sPos.y > 1.82 && Math.random() < 0.72 * aggr) {
-        // Taufik Hidayat's Signature Backhand Smash!!
         shotType = SHOT_TYPES.BACKHAND_SMASH;
         swingAnim = 'BACKHAND_SMASH';
         doJump = true;
@@ -224,15 +285,12 @@ export class BadmintonAI {
         swingAnim = 'BACKHAND_WHIP';
         tz = 5.1 + Math.random() * 1.2;
       }
-    }
-    // 4. OVERHEAD & MID-COURT ATTACK / RALLY
-    else if (sPos.y >= 1.85) {
+    } else if (sPos.y >= 1.85) {
       const isRoundHead = backhandOffset > 0.22;
       const roll = Math.random();
       const smashProb = (profile.smashBias ?? 0.68) * aggr;
 
       if (roll < smashProb && sPos.z > -5.5) {
-        // Choose between Quick Stick Smash (Lee Chong Wei style) vs Full Jump Smash / Round-Head Smash
         const useStick = Math.random() < (profile.stickSmashBias ?? 0.45);
         if (useStick) {
           shotType = SHOT_TYPES.STICK_SMASH;
@@ -255,7 +313,6 @@ export class BadmintonAI {
           if (this.char.legend?.id === 'axelsen' && doJump) isSignature = true;
         }
       } else if (pPos.z > 3.7 && Math.random() < (profile.dropBias ?? 0.55)) {
-        // Deceptive Slice Drop when player is standing deep!
         shotType = SHOT_TYPES.SLICE_DROP;
         swingAnim = 'SLICE_DROP';
         tz = 1.15 + Math.random() * 0.95;
@@ -271,18 +328,15 @@ export class BadmintonAI {
         tz = 5.65 + Math.random() * 0.85;
       }
     } else if (sPos.y >= 1.22 && sPos.z > -4.0 && Math.random() < (profile.driveBias ?? 0.55)) {
-      // Midcourt Fast Flat Drive exchange!
       shotType = SHOT_TYPES.DRIVE;
       swingAnim = backhandOffset > 0.25 ? 'BACKHAND_WHIP' : 'FLAT_DRIVE';
       tz = 3.8 + Math.random() * 1.8;
     } else {
-      // Underhand defensive lift
       shotType = SHOT_TYPES.LIFT;
       swingAnim = 'UNDERHAND_LIFT';
       tz = 5.45 + Math.random() * 0.95;
     }
 
-    // Apply difficulty accuracy jitter & rare unforced error
     tx += (Math.random() * 2 - 1) * jitter;
     tz += (Math.random() * 2 - 1) * jitter * 0.85;
 
@@ -304,6 +358,6 @@ export class BadmintonAI {
       ribbonColor: isSignature ? '#fbbf24' : meta.color,
     });
 
-    onAIShot(solved.velocity, shotType, solved.launchSpeedMps, solved.dragMul, isSignature);
+    onAIShot(solved.velocity, shotType, solved.launchSpeedMps, solved.dragMul, isSignature, false);
   }
 }

@@ -116,7 +116,11 @@ export class BadmintonPlayer {
     // Animation & Biomechanics State
     this.swingTimer = 0;
     this.swingDuration = 0.34;
+    this.swingStartPhase = 0;
     this.swingStyle = 'FOREHAND_CLEAR';
+    this.isChargingSmash = false;
+    this.chargeRatio = 0;
+    this.chargeStyle = 'FOREHAND'; // 'FOREHAND' | 'ROUND_HEAD' | 'BACKHAND'
     this.lungeTimer = 0;
     this.lungeDepth = 0;
     this.splitStepTimer = 0;
@@ -582,6 +586,21 @@ export class BadmintonPlayer {
     this.racketTipMarker.position.set(0, 0.78, 0);
     r.add(this.racketBaseMarker, this.racketTipMarker);
 
+    // 3D Racket Charge Aura Ring (glows around string bed during airborne Jump-Smash Charge!)
+    this.chargeAuraMat = new THREE.MeshBasicMaterial({
+      color: '#fbbf24',
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.chargeAuraRing = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.19, 28), this.chargeAuraMat);
+    this.chargeAuraRing.scale.set(0.85, 1.15, 1);
+    this.chargeAuraRing.position.y = headCenterY;
+    this.chargeAuraRing.visible = false;
+    r.add(this.chargeAuraRing);
+
     return r;
   }
 
@@ -629,6 +648,10 @@ export class BadmintonPlayer {
     this.jumpVel = 0;
     this.stamina = this.maxStamina;
     this.swingTimer = 0;
+    this.swingStartPhase = 0;
+    this.isChargingSmash = false;
+    this.chargeRatio = 0;
+    if (this.chargeAuraRing) this.chargeAuraRing.visible = false;
     this.lungeTimer = 0;
     this.splitStepTimer = 0;
     this.recoveryFreeze = 0;
@@ -670,13 +693,34 @@ export class BadmintonPlayer {
     }
   }
 
+  startSmashCharge(style = 'FOREHAND') {
+    this.isChargingSmash = true;
+    this.chargeRatio = 0;
+    this.chargeStyle = style;
+    if (this.jumpY <= 0.03) {
+      const jp = this.legend?.bonuses?.jumpPower ?? 4.85;
+      this.jumpVel = jp * 1.10;
+    }
+  }
+
+  cancelSmashCharge() {
+    this.isChargingSmash = false;
+    this.chargeRatio = 0;
+    if (this.chargeAuraRing) this.chargeAuraRing.visible = false;
+  }
+
   /**
    * Triggers one of 12 authentic biomechanical badminton strokes.
    */
   triggerSwing(style = 'FOREHAND_CLEAR', opts = {}) {
+    this.isChargingSmash = false;
+    if (this.chargeAuraRing) this.chargeAuraRing.visible = false;
     this.swingStyle = style;
     const isCompact = style === 'STICK_SMASH' || style === 'NET_KILL' || style === 'FLAT_DRIVE';
-    this.swingDuration = isCompact ? 0.27 : style === 'JUMP_SMASH' ? 0.42 : 0.35;
+    const fullDur = isCompact ? 0.27 : style === 'JUMP_SMASH' ? 0.42 : 0.35;
+    // If releasing from an airborne charge coil, skip windup Phase 1 and whip immediately!
+    this.swingStartPhase = opts.fromChargedCoil ? 0.29 : 0;
+    this.swingDuration = fullDur * (1 - this.swingStartPhase);
     this.swingTimer = this.swingDuration;
 
     if (opts.ribbonColor) {
@@ -687,9 +731,9 @@ export class BadmintonPlayer {
 
     if (opts.doJump && this.jumpY <= 0.01) {
       this.jumpVel = this.legend?.bonuses?.jumpPower ?? 4.85;
-      if (style === 'JUMP_SMASH' || style === 'ROUND_HEAD_SMASH') {
-        this.recoveryFreeze = 0.16; // Authentic landing recovery balance!
-      }
+    }
+    if ((style === 'JUMP_SMASH' || style === 'ROUND_HEAD_SMASH') && (opts.doJump || this.jumpY > 0.05)) {
+      this.recoveryFreeze = 0.16; // Authentic landing recovery balance!
     }
 
     if (opts.doLunge && this.jumpY <= 0.01) {
@@ -749,9 +793,13 @@ export class BadmintonPlayer {
     this.pos.x = Math.max(-maxX, Math.min(maxX, this.pos.x));
     this.pos.z = Math.max(minZ, Math.min(maxZ, this.pos.z));
 
-    // Vertical Jump Physics
+    // Vertical Jump Physics (with athletic apex hang-time suspension while charging a Jump Smash!)
     if (this.jumpY > 0 || this.jumpVel > 0) {
-      this.jumpVel -= 15.8 * dt;
+      const grav = this.isChargingSmash && this.jumpVel < 1.1 ? 3.4 : 15.8;
+      this.jumpVel -= grav * dt;
+      if (this.isChargingSmash && this.jumpY > 0.38 && this.jumpVel < -0.55) {
+        this.jumpVel = -0.55; // Hold apex float briefly while charging!
+      }
       this.jumpY += this.jumpVel * dt;
       if (this.jumpY <= 0) {
         this.jumpY = 0;
@@ -760,6 +808,25 @@ export class BadmintonPlayer {
       }
     }
 
+    this.group.position.copy(this.pos);
+    this._updateAnimation(dt);
+    this._updateSwingRibbon(dt);
+  }
+
+  /**
+   * Smoothly drives remote opponent avatar at 60fps in 1v1 Online PvP!
+   */
+  updateRemoteOpponent(dt, remote) {
+    this.idleClock += dt;
+    if (remote) {
+      this.vel.set(remote.vx || 0, 0, remote.vz || 0);
+      this.pos.x += (remote.x - this.pos.x) * Math.min(1, dt * 18);
+      this.pos.z += (remote.z - this.pos.z) * Math.min(1, dt * 18);
+      this.jumpY += ((remote.jumpY || 0) - this.jumpY) * Math.min(1, dt * 20);
+      this.isChargingSmash = Boolean(remote.charging);
+      this.chargeRatio = remote.chargeRatio || 0;
+      this.chargeStyle = remote.chargeStyle || 'FOREHAND';
+    }
     this.group.position.copy(this.pos);
     this._updateAnimation(dt);
     this._updateSwingRibbon(dt);
@@ -933,10 +1000,45 @@ export class BadmintonPlayer {
       oShX -= pump;
     }
 
-    // 4. Active Biomechanical Stroke Curves (12 Distinct Badminton Techniques!)
-    if (this.swingTimer > 0) {
+    // 4. Airborne Jump-Smash Charge Coil OR Active Biomechanical Stroke Curves
+    if (this.isChargingSmash && this.swingTimer <= 0) {
+      const c = THREE.MathUtils.clamp(this.chargeRatio, 0, 1);
+      const vib = c > 0.74 ? Math.sin(this.idleClock * 55) * 0.035 : 0;
+
+      if (this.chargeStyle === 'BACKHAND') {
+        spineYaw = THREE.MathUtils.lerp(0.6 * s, 1.44 * s, Math.min(1, c * 1.4));
+        spinePitch = 0.12;
+        rShX = -1.35 + vib;
+        rShY = 0.80 * s;
+        rElX = -1.62;
+      } else {
+        const isRound = this.chargeStyle === 'ROUND_HEAD';
+        spineYaw = THREE.MathUtils.lerp(-0.55 * s, -1.02 * s, Math.min(1, c * 1.35));
+        spinePitch = THREE.MathUtils.lerp(-0.15, -0.42, c); // Deep shrimp-arch bow!
+        spineRoll = isRound ? -0.42 * s * Math.min(1, c * 1.3) : 0;
+        rShX = THREE.MathUtils.lerp(-1.65, -2.72, Math.min(1, c * 1.3)) + vib;
+        rShZ = isRound ? 0.24 * s : -0.52 * s;
+        rElX = -1.58;
+        rWrX = -0.32;
+        oShX = -2.35; // Non-racket arm aimed high at the shuttle!
+        oShZ = 0.38 * s;
+        oElX = -0.22;
+      }
+
+      // Update glowing 3D racket charge aura ring
+      if (this.chargeAuraRing) {
+        this.chargeAuraRing.visible = true;
+        const isSweet = c >= 0.76 && c <= 0.95;
+        this.chargeAuraMat.color.set(isSweet ? '#fbbf24' : c > 0.95 ? '#ef4444' : '#38bdf8');
+        this.chargeAuraMat.opacity = 0.25 + c * 0.65;
+        const pulse = 1 + Math.sin(this.idleClock * 28) * 0.12 + (isSweet ? 0.22 : 0);
+        this.chargeAuraRing.scale.set(0.85 * pulse, 1.15 * pulse, 1);
+      }
+    } else if (this.swingTimer > 0) {
+      if (this.chargeAuraRing) this.chargeAuraRing.visible = false;
       this.swingTimer = Math.max(0, this.swingTimer - dt);
-      const p = 1 - this.swingTimer / this.swingDuration; // 0 -> 1
+      const rawP = 1 - this.swingTimer / Math.max(0.001, this.swingDuration);
+      const p = THREE.MathUtils.lerp(this.swingStartPhase || 0, 1.0, rawP); // 0 -> 1
 
       switch (this.swingStyle) {
         case 'JUMP_SMASH':

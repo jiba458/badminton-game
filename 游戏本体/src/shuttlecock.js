@@ -167,6 +167,9 @@ export class Shuttlecock {
     this.lastHitter = hitter;
     this.shotType = shotType;
     this.dragMul = opts.dragMul ?? 1.0;
+    this.isMaxSmash = Boolean(opts.isMaxSmash);
+    this.unreturnableSmash = false;
+    this.unreturnableKmh = 0;
     this.trailColor = new THREE.Color(trailColor);
     this.trailPoints.length = 0;
 
@@ -336,8 +339,8 @@ export class Shuttlecock {
         this.shotType === SHOT_TYPES.FAST_CLEAR ||
         this.shotType === SHOT_TYPES.NET_PUSH;
 
-      const baseScale = isHeavyAttack ? 1.58 : isMediumAttack ? 1.18 : 0.86;
-      const baseAlpha = isHeavyAttack ? 0.68 : isMediumAttack ? 0.45 : 0.28;
+      const baseScale = this.isMaxSmash ? 2.05 : isHeavyAttack ? 1.58 : isMediumAttack ? 1.18 : 0.86;
+      const baseAlpha = this.isMaxSmash ? 0.86 : isHeavyAttack ? 0.68 : isMediumAttack ? 0.45 : 0.28;
 
       for (let i = 0; i < this.trailMeshes.length; i++) {
         const m = this.trailMeshes[i];
