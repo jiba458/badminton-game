@@ -2,7 +2,21 @@
 
 本目录用于存放 3D 羽毛球模拟器的所有外部与预制素材。当前已自动生成第一批音频素材并同步至 `游戏本体/public/assets/`。
 
+## 环境依赖
+
+| 依赖 | 版本要求 | 用途 |
+|---|---|---|
+| [Python](https://www.python.org/) | ≥ 3.8 | 运行 `generate_audio.py`（仅需标准库：`wave` / `struct` / `math`，无需 pip 安装） |
+
 ## 1. 音频素材 (`audio/`)
+
+运行以下命令重新生成全部音效（同时写入 `audio/` 和 `游戏本体/public/assets/audio/`）：
+
+```bash
+cd 预使用素材
+python generate_audio.py
+```
+
 | 文件名 | 用途 | 替换建议 |
 |---|---|---|
 | `hit_smash.wav` | 重杀甜区爆音 | 清脆爆发感，0.2–0.4s |

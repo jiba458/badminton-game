@@ -26,12 +26,19 @@
 - `游戏本体/`：Three.js + Vite 前端工程源码、联机 WebSocket 服务（`wsRelay.js` / `server.js`）与运行资源
 - `预使用素材/`：音频合成脚本（`generate_audio.py`）、原始音效资源与外部 `.glb` 模型扩展说明
 
+## 环境依赖
+
+| 依赖 | 版本要求 | 用途 |
+|---|---|---|
+| [Node.js](https://nodejs.org/) | ≥ 18 | 运行游戏本体（Vite 构建 + WebSocket 服务） |
+| [Python](https://www.python.org/) | ≥ 3.8 | 重新生成音频素材（仅需标准库，无需 pip 安装） |
+
 ## 本地运行与联机部署
 
 ### 开发 / 局域网联机模式
 ```bash
 cd 游戏本体
-npm install
+npm install      # 安装 Three.js / Vite / ws（仅首次）
 npm run dev
 ```
 启动后本机访问 `http://127.0.0.1:5173/`，同局域网好友访问终端显示的 `http://<局域网IP>:5173/` 输入 4 位房间码即可实时 1v1 对战。
@@ -39,10 +46,17 @@ npm run dev
 ### 生产环境 / 云服务器部署
 ```bash
 cd 游戏本体
-npm install
-npm run build
-npm start
+npm install      # 安装依赖（仅首次）
+npm run build    # 打包前端资源到 dist/
+npm start        # 启动 HTTP + WebSocket 合一服务
 ```
+
+### 重新生成音频素材（可选）
+```bash
+cd 预使用素材
+python generate_audio.py
+```
+仅使用 Python 标准库（`wave` / `struct` / `math`），无需额外安装。生成的 `.wav` 文件会同时写入 `预使用素材/audio/` 和 `游戏本体/public/assets/audio/`。
 
 ## 操作说明
 

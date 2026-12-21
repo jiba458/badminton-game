@@ -7,8 +7,9 @@ import struct
 import wave
 
 SAMPLE_RATE = 44100
-OUT_DIR = r"d:\真实羽毛球模拟器\预使用素材\audio"
-PUBLIC_AUDIO_DIR = r"d:\真实羽毛球模拟器\游戏本体\public\assets\audio"
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(_BASE_DIR, "audio")
+PUBLIC_AUDIO_DIR = os.path.join(os.path.dirname(_BASE_DIR), "游戏本体", "public", "assets", "audio")
 
 
 def save_wav(filename: str, samples: list[float]):
