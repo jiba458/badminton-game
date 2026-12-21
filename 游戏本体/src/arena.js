@@ -42,14 +42,14 @@ function createCourtMatTexture() {
   const gy0 = toY(-COURT.HALF_LENGTH - greenPadZ);
   const gw = (COURT.DOUBLES_WIDTH + greenPadX * 2) * pxPerM_X;
   const gh = (COURT.LENGTH + greenPadZ * 2) * pxPerM_Z;
-  ctx.fillStyle = '#259d6b';
+  ctx.fillStyle = '#1c8c5e';
   ctx.fillRect(gx0, gy0, gw, gh);
 
   // Subtle green PVC mat sheen & overhead broadcast spotlight gradient
   const spotGrad = ctx.createRadialGradient(w / 2, h / 2, 30, w / 2, h / 2, h * 0.44);
-  spotGrad.addColorStop(0, 'rgba(185, 255, 220, 0.14)');
-  spotGrad.addColorStop(0.55, 'rgba(30, 145, 98, 0.03)');
-  spotGrad.addColorStop(1, 'rgba(0, 28, 18, 0.14)');
+  spotGrad.addColorStop(0, 'rgba(185, 255, 220, 0.07)');
+  spotGrad.addColorStop(0.55, 'rgba(30, 145, 98, 0.02)');
+  spotGrad.addColorStop(1, 'rgba(0, 28, 18, 0.16)');
   ctx.fillStyle = spotGrad;
   ctx.fillRect(gx0, gy0, gw, gh);
 
@@ -156,9 +156,9 @@ function createApronFloorTexture() {
 
   // Deep BWF royal-blue synthetic carpet / PVC run-off apron
   const grad = ctx.createRadialGradient(w / 2, h / 2, 120, w / 2, h / 2, 720);
-  grad.addColorStop(0, '#1c6ab5');
-  grad.addColorStop(0.58, '#145596');
-  grad.addColorStop(1, '#0d3b6c');
+  grad.addColorStop(0, '#1860a8');
+  grad.addColorStop(0.54, '#0f447c');
+  grad.addColorStop(1, '#061d36');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
@@ -438,6 +438,26 @@ function createJumbotronTexture() {
   return tex;
 }
 
+function createSpotlightBeamTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  // Vertical gradient: concentrated bright beam at lamp top (y=0), smoothly feathering out toward floor (y=256)
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, 'rgba(224, 242, 254, 0.85)');
+  g.addColorStop(0.28, 'rgba(186, 230, 253, 0.42)');
+  g.addColorStop(0.72, 'rgba(186, 230, 253, 0.10)');
+  g.addColorStop(1.0, 'rgba(186, 230, 253, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 256);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createUmpireNumberTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -478,49 +498,46 @@ export function buildArena(scene) {
   const arenaGroup = new THREE.Group();
   scene.add(arenaGroup);
 
-  // Theatrical BWF dark-bowl atmosphere (makes emerald court & white shuttlecock pop!)
-  scene.background = new THREE.Color('#0a1120');
-  scene.fog = new THREE.Fog('#0a1120', 30, 68);
+  // Theatrical BWF dark-bowl atmosphere (deep shadow surround makes emerald court & shuttlecock glow!)
+  scene.background = new THREE.Color('#03060d');
+  scene.fog = new THREE.Fog('#03060d', 25, 56);
 
-  // ── 1. Broadcast Stadium Lighting (Dramatic Court Spotlight + Soft Cool Bowl Fill) ──
-  const hemi = new THREE.HemisphereLight('#dbeafe', '#0f2942', 0.62);
+  // ── 1. Court-Focused Broadcast Spotlighting (Tightly Converging onto Court, Balanced Exposure) ──
+  const hemi = new THREE.HemisphereLight('#93c5fd', '#050b14', 0.11);
   hemi.position.set(0, 20, 0);
   arenaGroup.add(hemi);
 
-  // Primary crisp overhead key light (focused shadows across court)
-  const mainLight = new THREE.DirectionalLight('#ffffff', 1.48);
-  mainLight.position.set(6, 17, 7);
-  mainLight.castShadow = true;
-  mainLight.shadow.mapSize.set(2048, 2048);
-  mainLight.shadow.camera.left = -10.5;
-  mainLight.shadow.camera.right = 10.5;
-  mainLight.shadow.camera.top = 12.5;
-  mainLight.shadow.camera.bottom = -12.5;
-  mainLight.shadow.camera.near = 2;
-  mainLight.shadow.camera.far = 38;
-  mainLight.shadow.bias = -0.00045;
-  arenaGroup.add(mainLight);
+  // Subtle low ambient directional fill so shadowed geometry retains clean silhouette
+  const fillDir = new THREE.DirectionalLight('#cbd5e1', 0.18);
+  fillDir.position.set(4, 16, 6);
+  arenaGroup.add(fillDir);
 
-  // Opposite side cool broadcast rim/fill light (keeps players & net crisp from both angles)
-  const rimLight = new THREE.DirectionalLight('#93c5fd', 0.58);
-  rimLight.position.set(-8, 12, -10);
-  arenaGroup.add(rimLight);
+  // Primary overhead court-focused shadow-casting SpotLight (rich emerald mat without overexposure!)
+  const keySpot = new THREE.SpotLight('#ffffff', 76, 34, Math.PI * 0.23, 0.46, 1.28);
+  keySpot.position.set(2.2, 13.8, 2.6);
+  keySpot.target.position.set(0, 0, -0.2);
+  keySpot.castShadow = true;
+  keySpot.shadow.mapSize.set(2048, 2048);
+  keySpot.shadow.camera.near = 3;
+  keySpot.shadow.camera.far = 26;
+  keySpot.shadow.bias = -0.0004;
+  arenaGroup.add(keySpot, keySpot.target);
 
-  // Twin theater-style spotlights carving a bright stage pool right onto the court mat
-  const spotA = new THREE.SpotLight('#fffef5', 62, 34, Math.PI * 0.30, 0.48, 1.3);
-  spotA.position.set(0, 11.5, 2.2);
-  spotA.target.position.set(0, 0, -0.8);
-  arenaGroup.add(spotA, spotA.target);
+  // Sideline-truss SpotLights converging inward onto near & far court halves (BWF anti-glare rig!)
+  const trussSpotNear = new THREE.SpotLight('#fffef5', 40, 28, Math.PI * 0.20, 0.48, 1.32);
+  trussSpotNear.position.set(-5.2, 10.4, 3.0);
+  trussSpotNear.target.position.set(0.2, 0, 2.2);
+  arenaGroup.add(trussSpotNear, trussSpotNear.target);
 
-  const spotB = new THREE.SpotLight('#f0f9ff', 42, 30, Math.PI * 0.32, 0.52, 1.3);
-  spotB.position.set(0, 11.5, -2.5);
-  spotB.target.position.set(0, 0, 1.0);
-  arenaGroup.add(spotB, spotB.target);
+  const trussSpotFar = new THREE.SpotLight('#f0f9ff', 40, 28, Math.PI * 0.20, 0.48, 1.32);
+  trussSpotFar.position.set(5.2, 10.4, -3.0);
+  trussSpotFar.target.position.set(-0.2, 0, -2.2);
+  arenaGroup.add(trussSpotFar, trussSpotFar.target);
 
   // ── 2. Dark Arena Subfloor & Royal-Blue Competition Apron + Green Court Mat ──
   const subFloor = new THREE.Mesh(
     new THREE.PlaneGeometry(90, 90),
-    new THREE.MeshStandardMaterial({ color: '#0d1526', roughness: 0.85, metalness: 0.08 })
+    new THREE.MeshStandardMaterial({ color: '#050811', roughness: 0.9, metalness: 0.05 })
   );
   subFloor.rotation.x = -Math.PI / 2;
   subFloor.position.y = -0.03;
@@ -545,8 +562,8 @@ export function buildArena(scene) {
     new THREE.PlaneGeometry(9.2, 17.6),
     new THREE.MeshStandardMaterial({
       map: createCourtMatTexture(),
-      roughness: 0.58,
-      metalness: 0.02,
+      roughness: 0.72,
+      metalness: 0.01,
     })
   );
   courtMat.rotation.x = -Math.PI / 2;
@@ -655,8 +672,8 @@ export function buildArena(scene) {
         map,
         emissiveMap: map,
         emissive: new THREE.Color('#ffffff'),
-        emissiveIntensity: 0.24,
-        roughness: 0.35,
+        emissiveIntensity: 0.14,
+        roughness: 0.4,
         metalness: 0.12,
       })
   );
@@ -711,8 +728,8 @@ export function buildArena(scene) {
       map: tex,
       emissiveMap: tex,
       emissive: new THREE.Color('#ffffff'),
-      emissiveIntensity: 0.14,
-      roughness: 0.5,
+      emissiveIntensity: 0.06,
+      roughness: 0.6,
     });
     const panel = new THREE.Mesh(backdropGeo, [
       backFrameMat,
@@ -855,9 +872,21 @@ export function buildArena(scene) {
     arenaGroup.add(lj);
   });
 
-  // ── 9. Dark Championship Arena Bowl Seating + Dense Instanced Crowd ──
-  const bowlDarkMat = new THREE.MeshStandardMaterial({ color: '#111a2d', roughness: 0.85, metalness: 0.08 });
-  const bowlStepMat = new THREE.MeshStandardMaterial({ color: '#162238', roughness: 0.82, metalness: 0.06 });
+  // ── 9. Dark Championship Arena Bowl Seating + Dense Instanced Crowd (+10% Stand Visibility) ──
+  const bowlDarkMat = new THREE.MeshStandardMaterial({
+    color: '#0b1222',
+    emissive: '#0b1324',
+    emissiveIntensity: 0.12,
+    roughness: 0.88,
+    metalness: 0.05,
+  });
+  const bowlStepMat = new THREE.MeshStandardMaterial({
+    color: '#101b30',
+    emissive: '#0e192e',
+    emissiveIntensity: 0.12,
+    roughness: 0.86,
+    metalness: 0.04,
+  });
 
   const specCoords = [];
   const addStandWall = (axis, sign, startDist, width, lowerRows, upperRows) => {
@@ -933,14 +962,24 @@ export function buildArena(scene) {
   const crowdCount = specCoords.length;
   const torsoGeo = new THREE.CapsuleGeometry(0.18, 0.3, 4, 6);
   const headGeo = new THREE.SphereGeometry(0.135, 6, 6);
-  const torsoMat = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0.04 });
-  const headMat = new THREE.MeshStandardMaterial({ roughness: 0.65, color: '#e2c0a5' });
+  const torsoMat = new THREE.MeshStandardMaterial({
+    roughness: 0.82,
+    metalness: 0.02,
+    emissive: '#162033',
+    emissiveIntensity: 0.14,
+  });
+  const headMat = new THREE.MeshStandardMaterial({
+    roughness: 0.70,
+    color: '#a3846c',
+    emissive: '#261d17',
+    emissiveIntensity: 0.12,
+  });
 
   const crowdTorso = new THREE.InstancedMesh(torsoGeo, torsoMat, crowdCount);
   const crowdHead = new THREE.InstancedMesh(headGeo, headMat, crowdCount);
 
-  const brightShirts = ['#dc2626', '#2563eb', '#eab308', '#f8fafc', '#0d9488', '#7c3aed', '#f97316', '#334155'];
-  const dimShirts = ['#334155', '#1e293b', '#475569', '#3b1f2b', '#1e3a5f', '#27272a'];
+  const brightShirts = ['#b91c1c', '#1d4ed8', '#ca8a04', '#cbd5e1', '#0f766e', '#6d28d9', '#c2410c', '#1e293b'];
+  const dimShirts = ['#1e293b', '#0f172a', '#334155', '#27131c', '#11223d', '#18181b'];
   const dummy = new THREE.Object3D();
   const colorObj = new THREE.Color();
 
@@ -956,7 +995,7 @@ export function buildArena(scene) {
 
     const palette = s.dim ? dimShirts : brightShirts;
     colorObj.set(palette[Math.floor(Math.random() * palette.length)]);
-    if (s.dim) colorObj.multiplyScalar(0.65);
+    colorObj.multiplyScalar(s.dim ? 0.40 : 0.60);
     crowdTorso.setColorAt(i, colorObj);
   }
   crowdTorso.instanceMatrix.needsUpdate = true;
@@ -964,9 +1003,21 @@ export function buildArena(scene) {
   if (crowdTorso.instanceColor) crowdTorso.instanceColor.needsUpdate = true;
   arenaGroup.add(crowdTorso, crowdHead);
 
+  // Dedicated subtle low-intensity house lights exclusively over spectator stands (distance-clamped so 0 spill reaches court!)
+  [
+    [-6.8, 6.4, -16.0],
+    [6.8, 6.4, -16.0],
+    [-15.2, 6.2, -1.0],
+    [15.2, 6.2, -1.0],
+  ].forEach(([lx, ly, lz]) => {
+    const standLight = new THREE.PointLight('#cbd5e1', 18, 11.5, 1.45);
+    standLight.position.set(lx, ly, lz);
+    arenaGroup.add(standLight);
+  });
+
   // ── 10. 360° Continuous Animated LED Ribbon Fascia Board (Matching Reference Image 2) ──
   const ribbonTex = createRibbonBoardTexture();
-  const ribbonMat = new THREE.MeshBasicMaterial({ map: ribbonTex });
+  const ribbonMat = new THREE.MeshBasicMaterial({ map: ribbonTex, color: '#cbd5e1' });
   const ribbonY = 4.65;
 
   const ribbonFar = new THREE.Mesh(new THREE.PlaneGeometry(40, 0.72), ribbonMat);
@@ -988,42 +1039,59 @@ export function buildArena(scene) {
   ribbonRight.rotation.y = -Math.PI / 2;
   arenaGroup.add(ribbonRight);
 
-  // ── 11. Overhead Lighting Truss Grid & Spotlights (Parallel to Sidelines, BWF Standard) ──
-  const trussMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.45, metalness: 0.75 });
-  const housingMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.4, metalness: 0.6 });
-  const lensMat = new THREE.MeshBasicMaterial({ color: '#fffef0' });
-  const coneMat = new THREE.MeshBasicMaterial({
-    color: '#bae6fd',
+  // ── 11. Overhead Lighting Truss Grid & Court-Converging Spotlights (BWF Standard) ──
+  const trussMat = new THREE.MeshStandardMaterial({ color: '#141d2e', roughness: 0.48, metalness: 0.75 });
+  const housingMat = new THREE.MeshStandardMaterial({ color: '#0b1120', roughness: 0.4, metalness: 0.65 });
+  const lensMat = new THREE.MeshBasicMaterial({ color: '#fffef2' });
+  const beamTex = createSpotlightBeamTexture();
+  const beamMat = new THREE.MeshBasicMaterial({
+    map: beamTex,
     transparent: true,
-    opacity: 0.045,
+    opacity: 0.10,
     side: THREE.DoubleSide,
     depthWrite: false,
+    blending: THREE.AdditiveBlending,
   });
 
-  // Twin steel rigging trusses running parallel to sidelines (prevents player glare!)
-  [-4.8, 4.8].forEach((tx) => {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 21), trussMat);
-    beam.position.set(tx, 10.6, 0);
-    arenaGroup.add(beam);
+  const downAxis = new THREE.Vector3(0, -1, 0);
 
-    // Individual focused broadcast LED floodlight banks along each truss
-    for (let lz = -7.5; lz <= 7.5; lz += 3.0) {
-      const fixture = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.18, 0.85), housingMat);
-      fixture.position.set(tx, 10.35, lz);
-      fixture.rotation.z = tx > 0 ? 0.28 : -0.28;
-      arenaGroup.add(fixture);
+  // Twin steel rigging trusses outside sidelines, aiming every lamp & beam INWARD onto the green court!
+  [-5.4, 5.4].forEach((tx) => {
+    const beamRail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 19), trussMat);
+    beamRail.position.set(tx, 10.6, 0);
+    arenaGroup.add(beamRail);
 
-      const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.72), lensMat);
-      lens.position.set(tx + (tx > 0 ? -0.02 : 0.02), 10.24, lz);
+    for (let lz = -6.4; lz <= 6.4; lz += 3.2) {
+      const startPos = new THREE.Vector3(tx, 10.32, lz);
+      // Aim directly inward onto the green playing surface (converging \/ instead of scattering outward!)
+      const targetPos = new THREE.Vector3(tx * 0.22, 0.0, lz * 0.78);
+      const dir = new THREE.Vector3().subVectors(targetPos, startPos);
+      const beamLen = dir.length();
+      const dirNorm = dir.clone().normalize();
+      const aimQuat = new THREE.Quaternion().setFromUnitVectors(downAxis, dirNorm);
+
+      // Floodlight housing + glowing lens oriented along exact inward aim vector
+      const fixtureGroup = new THREE.Group();
+      fixtureGroup.position.copy(startPos);
+      fixtureGroup.quaternion.copy(aimQuat);
+
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.22, 0.76), housingMat);
+      fixtureGroup.add(housing);
+
+      const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.64), lensMat);
+      lens.position.y = -0.115;
       lens.rotation.x = Math.PI / 2;
-      lens.rotation.y = tx > 0 ? 0.28 : -0.28;
-      arenaGroup.add(lens);
+      fixtureGroup.add(lens);
+      arenaGroup.add(fixtureGroup);
 
-      // Subtle atmospheric light cone downward
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 9.8, 12, 1, true), coneMat);
-      cone.position.set(tx * 0.72, 5.4, lz);
-      cone.rotation.z = tx > 0 ? 0.24 : -0.24;
-      arenaGroup.add(cone);
+      // Focused spotlight beam converging cleanly from fixture aperture onto the court mat
+      const lightBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 1.35, beamLen, 16, 1, true),
+        beamMat
+      );
+      lightBeam.position.copy(startPos).addScaledVector(dirNorm, beamLen * 0.5);
+      lightBeam.quaternion.copy(aimQuat);
+      arenaGroup.add(lightBeam);
     }
   });
 
@@ -1077,9 +1145,9 @@ export function buildArena(scene) {
       new THREE.PlaneGeometry(1.5, 3.2),
       new THREE.MeshStandardMaterial({
         color: col,
-        roughness: 0.65,
+        roughness: 0.72,
         emissive: col,
-        emissiveIntensity: 0.14,
+        emissiveIntensity: 0.05,
         side: THREE.DoubleSide,
       })
     );

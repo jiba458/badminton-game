@@ -334,10 +334,11 @@ export class BadmintonPlayer {
     this.chest.add(this.offArm.shoulder);
 
     // Attach Detailed Isometric Badminton Racket to Racket Hand
-    this.racket = this._buildDetailedRacket(app.accent, app.jerseyPrimary);
-    this.racket.position.set(0, -0.03, 0.02);
-    // Natural cocked badminton wrist angle so racket head stays proudly upright
-    this.racket.rotation.x = Math.PI * 0.24;
+    this.racketArm.wrist.rotation.order = 'YXZ'; // Y = forearm pronation/supination, X = wrist cock/snap, Z = slice
+    this.racket = this._buildDetailedRacket(app.accent, app.jerseyPrimary, s);
+    this.racket.position.set(0, -0.026, 0.008);
+    // Authentic badminton universal V-grip: ~58° cocked wrist from forearm (-Y) + natural bevel angle
+    this.racket.rotation.set(Math.PI * 0.68, 0.92 * s, 0);
     this.racketArm.wrist.add(this.racket);
 
     // 5. Multi-Jointed Legs (Hip -> ShortsLeg/Thigh -> Knee -> Calf/Sock -> Ankle/BadmintonShoe)
@@ -439,15 +440,27 @@ export class BadmintonPlayer {
       elbow.add(wb);
     }
 
-    // Wrist & Hand Pivot
+    // Wrist & Sculpted Gripping Hand Pivot
     const wrist = new THREE.Group();
     wrist.position.y = -0.245;
     elbow.add(wrist);
 
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), skinMat);
-    hand.scale.set(0.85, 1.15, 0.95);
-    hand.position.y = -0.025;
-    wrist.add(hand);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 10), skinMat);
+    palm.scale.set(0.82, 1.12, 0.96);
+    palm.position.set(0, -0.024, 0.002);
+    wrist.add(palm);
+
+    // Curled fingers wrapping around handle
+    const fingers = new THREE.Mesh(new THREE.CapsuleGeometry(0.017, 0.028, 4, 8), skinMat);
+    fingers.rotation.x = Math.PI * 0.45;
+    fingers.position.set(0, -0.032, 0.018);
+    wrist.add(fingers);
+
+    // Diagonal V-grip thumb braced against grip bevel
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.024, 4, 6), skinMat);
+    thumb.rotation.x = -Math.PI * 0.28;
+    thumb.position.set(0, -0.016, 0.026);
+    wrist.add(thumb);
 
     return { shoulder, elbow, wrist };
   }
@@ -522,51 +535,51 @@ export class BadmintonPlayer {
     const frameMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.3, metalness: 0.35 });
     const frameAccentMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.3, metalness: 0.25 });
 
-    // Butt cap + towel/PU overgrip
+    // Origin y = 0 is the palm grip center; butt cap protrudes 6.5cm out bottom of fist (BWF 675mm scale)
     const buttCap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.02, 8), frameAccentMat);
-    buttCap.position.y = 0.0;
+    buttCap.position.y = -0.065;
     r.add(buttCap);
 
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.17, 8), gripMat);
-    grip.position.y = 0.095;
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0165, 0.17, 8), gripMat);
+    grip.position.y = 0.03;
     r.add(grip);
 
     // Tapered thumb cone
-    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.015, 0.045, 8), coneMat);
-    cone.position.y = 0.20;
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.0145, 0.045, 8), coneMat);
+    cone.position.y = 0.135;
     r.add(cone);
 
     // Slim high-modulus carbon shaft
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0052, 0.25, 8), shaftMat);
-    shaft.position.y = 0.345;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0052, 0.245, 8), shaftMat);
+    shaft.position.y = 0.278;
     r.add(shaft);
 
     // Iconic T-Joint
     const tJoint = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, 0.032, 8), frameAccentMat);
-    tJoint.position.y = 0.472;
+    tJoint.position.y = 0.405;
     r.add(tJoint);
 
     // Isometric Oval Frame + Dual-Tone Accent Arcs at 10 & 2 o'clock
-    const headCenterY = 0.625;
-    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.0085, 8, 32), frameMat);
-    frame.scale.set(0.80, 1.14, 1);
+    const headCenterY = 0.555;
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.130, 0.0085, 8, 32), frameMat);
+    frame.scale.set(0.80, 1.13, 1);
     frame.position.y = headCenterY;
     frame.castShadow = true;
     r.add(frame);
 
     const topArc = new THREE.Mesh(
-      new THREE.TorusGeometry(0.1325, 0.0092, 8, 20, Math.PI * 0.65),
+      new THREE.TorusGeometry(0.1305, 0.0092, 8, 20, Math.PI * 0.65),
       frameAccentMat
     );
     topArc.rotation.z = Math.PI * 0.175;
-    topArc.scale.set(0.80, 1.14, 1);
+    topArc.scale.set(0.80, 1.13, 1);
     topArc.position.y = headCenterY;
     r.add(topArc);
 
     // Cross-hatched String Bed with Pro Stencil
     const stringTex = createRacketStringTexture(accentColor);
     const strings = new THREE.Mesh(
-      new THREE.CircleGeometry(0.126, 28),
+      new THREE.CircleGeometry(0.124, 28),
       new THREE.MeshBasicMaterial({
         map: stringTex,
         transparent: true,
@@ -575,15 +588,15 @@ export class BadmintonPlayer {
         depthWrite: false,
       })
     );
-    strings.scale.set(0.80, 1.14, 1);
+    strings.scale.set(0.80, 1.13, 1);
     strings.position.y = headCenterY;
     r.add(strings);
 
     // Markers on racket for exact world-space Swing Arc Ribbon sampling!
     this.racketBaseMarker = new THREE.Object3D();
-    this.racketBaseMarker.position.set(0, 0.48, 0);
+    this.racketBaseMarker.position.set(0, 0.415, 0);
     this.racketTipMarker = new THREE.Object3D();
-    this.racketTipMarker.position.set(0, 0.78, 0);
+    this.racketTipMarker.position.set(0, 0.705, 0);
     r.add(this.racketBaseMarker, this.racketTipMarker);
 
     // 3D Racket Charge Aura Ring (glows around string bed during airborne Jump-Smash Charge!)
@@ -951,51 +964,58 @@ export class BadmintonPlayer {
     this.waist.rotation.x = forwardLean;
 
     // 3. Default Ready & Pre-Shot Anticipation Upper Body Posture
-    // Ready pose: racket held up in front of chest!
-    let spineYaw = -0.18 * s;
+    // Authentic badminton ready stance: elbow relaxed out-front, racket head held proudly up in front of upper chest!
+    let spineYaw = -0.14 * s;
     let spinePitch = 0;
     let spineRoll = 0;
 
-    let rShX = -0.58;
-    let rShY = -0.12 * s;
-    let rShZ = -0.28 * s;
-    let rElX = -1.12;
-    let rWrX = -0.28;
-    let rWrZ = 0;
+    let rShX = -0.50;
+    let rShY = 0.24 * s;
+    let rShZ = -0.32 * s;
+    let rElX = -0.96;
+    let rWrX = 0.04;
+    let rWrY = 0.22 * s;
+    let rWrZ = 0.06 * s;
 
-    let oShX = -0.45;
-    let oShY = -0.18 * s;
-    let oShZ = 0.26 * s;
-    let oElX = -0.82;
+    let oShX = -0.48;
+    let oShY = -0.36 * s;
+    let oShZ = 0.28 * s;
+    let oElX = -0.92;
 
     // Blend in live Pre-Shot Rack-Up Anticipation before button press!
     if (this.anticipation > 0.02 && this.swingTimer <= 0) {
       const a = this.anticipation;
       if (this.anticipateBackhand) {
-        spineYaw = THREE.MathUtils.lerp(spineYaw, 0.95 * s, a);
-        rShX = THREE.MathUtils.lerp(rShX, -0.85, a);
-        rShY = THREE.MathUtils.lerp(rShY, 0.55 * s, a);
-        rElX = THREE.MathUtils.lerp(rElX, -1.35, a);
+        spineYaw = THREE.MathUtils.lerp(spineYaw, 0.92 * s, a);
+        rShX = THREE.MathUtils.lerp(rShX, -0.72, a);
+        rShY = THREE.MathUtils.lerp(rShY, 0.85 * s, a);
+        rShZ = THREE.MathUtils.lerp(rShZ, -0.45 * s, a);
+        rElX = THREE.MathUtils.lerp(rElX, -1.28, a);
+        rWrX = THREE.MathUtils.lerp(rWrX, -0.18, a);
+        rWrY = THREE.MathUtils.lerp(rWrY, -0.35 * s, a);
       } else if (this.anticipateHigh) {
-        // Classic badminton Trophy Pose: side-on turn, non-racket arm pointing up at shuttle, racket head cocked high!
-        spineYaw = THREE.MathUtils.lerp(spineYaw, -0.78 * s, a);
-        spinePitch = THREE.MathUtils.lerp(0, -0.16, a);
-        rShX = THREE.MathUtils.lerp(rShX, -1.75, a);
-        rShY = THREE.MathUtils.lerp(rShY, -0.35 * s, a);
-        rShZ = THREE.MathUtils.lerp(rShZ, -0.48 * s, a);
-        rElX = THREE.MathUtils.lerp(rElX, -1.05, a);
-        rWrX = THREE.MathUtils.lerp(rWrX, -0.35, a);
+        // Classic badminton Trophy Pose: side-on turn, non-racket arm pointing up at shuttle, elbow & racket cocked back!
+        spineYaw = THREE.MathUtils.lerp(spineYaw, -0.82 * s, a);
+        spinePitch = THREE.MathUtils.lerp(0, -0.18, a);
+        rShX = THREE.MathUtils.lerp(rShX, -1.78, a);
+        rShY = THREE.MathUtils.lerp(rShY, -0.38 * s, a);
+        rShZ = THREE.MathUtils.lerp(rShZ, -0.58 * s, a);
+        rElX = THREE.MathUtils.lerp(rElX, -1.22, a);
+        rWrX = THREE.MathUtils.lerp(rWrX, -0.18, a);
+        rWrY = THREE.MathUtils.lerp(rWrY, 0, a);
         oShX = THREE.MathUtils.lerp(oShX, -2.05, a);
+        oShY = THREE.MathUtils.lerp(oShY, 0, a);
         oShZ = THREE.MathUtils.lerp(oShZ, 0.35 * s, a);
-        oElX = THREE.MathUtils.lerp(oElX, -0.30, a);
+        oElX = THREE.MathUtils.lerp(oElX, -0.26, a);
       } else {
-        // Front/mid court low ready preparation
-        rShX = THREE.MathUtils.lerp(rShX, -0.85, a);
-        rElX = THREE.MathUtils.lerp(rElX, -0.75, a);
+        // Front/mid court outstretched ready preparation
+        rShX = THREE.MathUtils.lerp(rShX, -0.82, a);
+        rElX = THREE.MathUtils.lerp(rElX, -0.68, a);
+        rWrX = THREE.MathUtils.lerp(rWrX, 0.24, a);
       }
     } else if (speed > 0.35 && this.swingTimer <= 0) {
-      // Subtle athletic arm pump while sprinting
-      const pump = Math.sin(this.runCycle) * 0.25 * Math.min(1, speed / 5);
+      // Subtle athletic arm pump while sprinting (keeps racket cleanly out in front)
+      const pump = Math.sin(this.runCycle) * 0.20 * Math.min(1, speed / 5);
       rShX += pump;
       oShX -= pump;
     }
@@ -1006,22 +1026,28 @@ export class BadmintonPlayer {
       const vib = c > 0.74 ? Math.sin(this.idleClock * 55) * 0.035 : 0;
 
       if (this.chargeStyle === 'BACKHAND') {
-        spineYaw = THREE.MathUtils.lerp(0.6 * s, 1.44 * s, Math.min(1, c * 1.4));
+        spineYaw = THREE.MathUtils.lerp(0.6 * s, 1.40 * s, Math.min(1, c * 1.4));
         spinePitch = 0.12;
-        rShX = -1.35 + vib;
-        rShY = 0.80 * s;
-        rElX = -1.62;
+        rShX = -1.15 + vib;
+        rShY = 0.92 * s;
+        rShZ = -0.55 * s;
+        rElX = -1.45;
+        rWrX = -0.24;
+        rWrY = -0.45 * s;
       } else {
         const isRound = this.chargeStyle === 'ROUND_HEAD';
-        spineYaw = THREE.MathUtils.lerp(-0.55 * s, -1.02 * s, Math.min(1, c * 1.35));
-        spinePitch = THREE.MathUtils.lerp(-0.15, -0.42, c); // Deep shrimp-arch bow!
-        spineRoll = isRound ? -0.42 * s * Math.min(1, c * 1.3) : 0;
-        rShX = THREE.MathUtils.lerp(-1.65, -2.72, Math.min(1, c * 1.3)) + vib;
-        rShZ = isRound ? 0.24 * s : -0.52 * s;
-        rElX = -1.58;
-        rWrX = -0.32;
-        oShX = -2.35; // Non-racket arm aimed high at the shuttle!
-        oShZ = 0.38 * s;
+        spineYaw = THREE.MathUtils.lerp(-0.55 * s, -0.96 * s, Math.min(1, c * 1.35));
+        spinePitch = THREE.MathUtils.lerp(-0.15, -0.38, c); // Deep shrimp-arch bow!
+        spineRoll = isRound ? -0.40 * s * Math.min(1, c * 1.3) : 0;
+        rShX = THREE.MathUtils.lerp(-1.62, -2.12, Math.min(1, c * 1.3)) + vib;
+        rShY = -0.42 * s;
+        rShZ = isRound ? 0.18 * s : -0.66 * s;
+        rElX = -1.42;
+        rWrX = -0.22;
+        rWrY = 0;
+        oShX = -2.18; // Non-racket arm aimed high at the shuttle!
+        oShY = 0;
+        oShZ = 0.36 * s;
         oElX = -0.22;
       }
 
@@ -1045,136 +1071,166 @@ export class BadmintonPlayer {
         case 'FOREHAND_CLEAR': {
           const isSmash = this.swingStyle === 'JUMP_SMASH';
           if (p < 0.30) {
-            // Phase 1: Deep side-on coil + bow-arch chest + elbow up & racket dropped behind back!
+            // Phase 1: Deep side-on Trophy coil + bow-arch chest + elbow high & racket cocked behind shoulder!
             const t = p / 0.30;
-            spineYaw = THREE.MathUtils.lerp(-0.35 * s, -0.95 * s, t);
+            spineYaw = THREE.MathUtils.lerp(-0.32 * s, -0.92 * s, t);
             spinePitch = THREE.MathUtils.lerp(0, isSmash ? -0.36 : -0.22, t);
-            rShX = THREE.MathUtils.lerp(-1.2, -2.65, t);
-            rShZ = -0.52 * s;
-            rElX = THREE.MathUtils.lerp(-1.1, -1.65, t);
-            oShX = THREE.MathUtils.lerp(-1.2, -2.35, t); // Left hand pointing high at shuttle!
-            oElX = -0.25;
+            rShX = THREE.MathUtils.lerp(-1.1, -2.08, t);
+            rShY = THREE.MathUtils.lerp(0.2 * s, -0.42 * s, t);
+            rShZ = -0.64 * s;
+            rElX = THREE.MathUtils.lerp(-1.05, -1.42, t);
+            rWrX = THREE.MathUtils.lerp(0.1, -0.22, t);
+            rWrY = 0;
+            oShX = THREE.MathUtils.lerp(-1.1, -2.18, t); // Balance hand pointing high at shuttle!
+            oShY = 0;
+            oElX = -0.24;
           } else if (p < 0.62) {
-            // Phase 2: Explosive hip-chest rotation -> full arm extension overhead -> wrist pronation snap!
+            // Phase 2: Explosive hip-chest rotation -> high-point arm extension -> forearm pronation & wrist snap!
             const t = (p - 0.30) / 0.32;
-            spineYaw = THREE.MathUtils.lerp(-0.95 * s, 0.58 * s, t);
-            spinePitch = THREE.MathUtils.lerp(isSmash ? -0.36 : -0.22, isSmash ? 0.34 : 0.16, t);
-            rShX = THREE.MathUtils.lerp(-2.65, -1.35, t);
-            rShZ = THREE.MathUtils.lerp(-0.52 * s, -0.18 * s, t);
-            rElX = THREE.MathUtils.lerp(-1.65, -0.14, t); // Full high-point extension!
-            rWrX = THREE.MathUtils.lerp(-0.2, 0.65, t);   // Explosive wrist snap!
-            oShX = THREE.MathUtils.lerp(-2.35, -0.35, t); // Balance arm tucks down cleanly
-            oElX = THREE.MathUtils.lerp(-0.25, -1.1, t);
+            spineYaw = THREE.MathUtils.lerp(-0.92 * s, 0.45 * s, t);
+            spinePitch = THREE.MathUtils.lerp(isSmash ? -0.36 : -0.22, isSmash ? 0.28 : 0.14, t);
+            rShX = THREE.MathUtils.lerp(-2.08, -1.42, t);
+            rShY = THREE.MathUtils.lerp(-0.42 * s, 0.08 * s, t);
+            rShZ = THREE.MathUtils.lerp(-0.64 * s, -0.20 * s, t);
+            rElX = THREE.MathUtils.lerp(-1.42, -0.12, t); // Full high-point extension!
+            rWrX = THREE.MathUtils.lerp(-0.22, 0.52, t);  // Explosive wrist snap forward!
+            rWrY = THREE.MathUtils.lerp(0, 0.68 * s, t);  // Pronation turns string bed square to net!
+            oShX = THREE.MathUtils.lerp(-2.18, -0.42, t);
+            oShY = -0.25 * s * t;
+            oElX = THREE.MathUtils.lerp(-0.24, -1.05, t);
           } else {
-            // Phase 3: Follow-through across body toward opposite hip
+            // Phase 3: Clean cross-body follow-through in front of opposite hip (zero torso clipping!)
             const t = (p - 0.62) / 0.38;
-            spineYaw = THREE.MathUtils.lerp(0.58 * s, 0.38 * s, t);
-            spinePitch = THREE.MathUtils.lerp(isSmash ? 0.34 : 0.16, 0.12, t);
-            rShX = THREE.MathUtils.lerp(-1.35, -0.35, t);
-            rShY = THREE.MathUtils.lerp(0, 0.55 * s, t);
-            rElX = THREE.MathUtils.lerp(-0.14, -0.85, t);
-            rWrX = THREE.MathUtils.lerp(0.65, 0.25, t);
+            spineYaw = THREE.MathUtils.lerp(0.45 * s, 0.36 * s, t);
+            spinePitch = THREE.MathUtils.lerp(isSmash ? 0.28 : 0.14, 0.14, t);
+            rShX = THREE.MathUtils.lerp(-1.42, -0.55, t);
+            rShY = THREE.MathUtils.lerp(0.08 * s, 0.58 * s, t);
+            rShZ = THREE.MathUtils.lerp(-0.20 * s, -0.12 * s, t);
+            rElX = THREE.MathUtils.lerp(-0.12, -0.68, t);
+            rWrX = THREE.MathUtils.lerp(0.52, 0.28, t);
+            rWrY = THREE.MathUtils.lerp(0.68 * s, 0.35 * s, t);
           }
           break;
         }
 
         case 'ROUND_HEAD_SMASH': {
-          // Signature Lin Dan / Lee Chong Wei Malay-Step Around-the-Head Overhead Attack!
-          // Body leans dramatically sideways toward non-racket side while racket reaches over crown of head!
+          // Signature Around-the-Head Overhead Attack!
           if (p < 0.30) {
             const t = p / 0.30;
-            spineYaw = THREE.MathUtils.lerp(-0.3 * s, -0.88 * s, t);
-            spinePitch = THREE.MathUtils.lerp(0, -0.32, t);
-            spineRoll = THREE.MathUtils.lerp(0, -0.42 * s, t); // Side-arch over head!
-            rShX = THREE.MathUtils.lerp(-1.3, -2.82, t);
-            rShZ = THREE.MathUtils.lerp(-0.3 * s, 0.26 * s, t); // Crosses over the crown of head!
-            rElX = THREE.MathUtils.lerp(-1.1, -1.45, t);
-            oShX = -1.85;
-            oShZ = 0.55 * s;
+            spineYaw = THREE.MathUtils.lerp(-0.3 * s, -0.86 * s, t);
+            spinePitch = THREE.MathUtils.lerp(0, -0.30, t);
+            spineRoll = THREE.MathUtils.lerp(0, -0.40 * s, t);
+            rShX = THREE.MathUtils.lerp(-1.2, -2.25, t);
+            rShY = -0.35 * s * t;
+            rShZ = THREE.MathUtils.lerp(-0.3 * s, 0.22 * s, t);
+            rElX = THREE.MathUtils.lerp(-1.0, -1.35, t);
+            rWrX = -0.20;
+            rWrY = 0;
+            oShX = -1.75;
+            oShZ = 0.52 * s;
           } else if (p < 0.64) {
             const t = (p - 0.30) / 0.34;
-            spineYaw = THREE.MathUtils.lerp(-0.88 * s, 0.62 * s, t);
-            spinePitch = THREE.MathUtils.lerp(-0.32, 0.32, t);
-            spineRoll = THREE.MathUtils.lerp(-0.42 * s, -0.10 * s, t);
-            rShX = THREE.MathUtils.lerp(-2.82, -1.25, t);
-            rShZ = THREE.MathUtils.lerp(0.26 * s, -0.22 * s, t);
-            rElX = THREE.MathUtils.lerp(-1.45, -0.15, t);
-            rWrX = THREE.MathUtils.lerp(-0.2, 0.72, t);
-            oShX = THREE.MathUtils.lerp(-1.85, -0.3, t);
+            spineYaw = THREE.MathUtils.lerp(-0.86 * s, 0.52 * s, t);
+            spinePitch = THREE.MathUtils.lerp(-0.30, 0.28, t);
+            spineRoll = THREE.MathUtils.lerp(-0.40 * s, -0.08 * s, t);
+            rShX = THREE.MathUtils.lerp(-2.25, -1.35, t);
+            rShY = THREE.MathUtils.lerp(-0.35 * s, 0.10 * s, t);
+            rShZ = THREE.MathUtils.lerp(0.22 * s, -0.20 * s, t);
+            rElX = THREE.MathUtils.lerp(-1.35, -0.14, t);
+            rWrX = THREE.MathUtils.lerp(-0.20, 0.58, t);
+            rWrY = THREE.MathUtils.lerp(0, 0.68 * s, t);
+            oShX = THREE.MathUtils.lerp(-1.75, -0.38, t);
           } else {
             const t = (p - 0.64) / 0.36;
-            spineYaw = THREE.MathUtils.lerp(0.62 * s, 0.25 * s, t);
-            rShX = THREE.MathUtils.lerp(-1.25, -0.4, t);
-            rShY = 0.48 * s * t;
-            rElX = THREE.MathUtils.lerp(-0.15, -0.85, t);
+            spineYaw = THREE.MathUtils.lerp(0.52 * s, 0.25 * s, t);
+            rShX = THREE.MathUtils.lerp(-1.35, -0.52, t);
+            rShY = THREE.MathUtils.lerp(0.10 * s, 0.52 * s, t);
+            rElX = THREE.MathUtils.lerp(-0.14, -0.72, t);
+            rWrX = THREE.MathUtils.lerp(0.58, 0.24, t);
+            rWrY = 0.42 * s;
           }
           break;
         }
 
         case 'STICK_SMASH': {
-          // Compact, lightning-fast forearm & wrist whip (minimal follow-through for instant recovery!)
+          // Compact, lightning-fast forearm & wrist whip!
           if (p < 0.26) {
             const t = p / 0.26;
-            spineYaw = -0.62 * s * t;
-            rShX = THREE.MathUtils.lerp(-0.9, -2.35, t);
-            rShZ = -0.38 * s;
-            rElX = THREE.MathUtils.lerp(-1.0, -1.35, t);
-            oShX = -1.75;
+            spineYaw = -0.58 * s * t;
+            rShX = THREE.MathUtils.lerp(-0.85, -2.05, t);
+            rShY = -0.25 * s * t;
+            rShZ = -0.42 * s;
+            rElX = THREE.MathUtils.lerp(-0.95, -1.22, t);
+            rWrX = -0.16;
+            oShX = -1.65;
           } else {
             const t = (p - 0.26) / 0.74;
-            spineYaw = THREE.MathUtils.lerp(-0.62 * s, 0.28 * s, t);
-            rShX = THREE.MathUtils.lerp(-2.35, -0.85, t);
-            rElX = THREE.MathUtils.lerp(-1.35, -0.45, Math.min(1, t * 1.8));
-            rWrX = Math.sin(t * Math.PI) * 0.82; // Sharp crisp stick-snap and immediate recoil!
+            spineYaw = THREE.MathUtils.lerp(-0.58 * s, 0.26 * s, t);
+            rShX = THREE.MathUtils.lerp(-2.05, -0.88, t);
+            rShY = 0.25 * s * t;
+            rElX = THREE.MathUtils.lerp(-1.22, -0.38, Math.min(1, t * 1.8));
+            rWrX = Math.sin(t * Math.PI) * 0.68 + 0.16;
+            rWrY = 0.62 * s * Math.min(1, t * 1.6);
           }
           break;
         }
 
         case 'SLICE_DROP': {
-          // Deceptive identical high preparation as Clear/Smash, then checked deceleration + angled wrist slice!
+          // Deceptive high preparation, then checked deceleration + angled wrist slice!
           if (p < 0.36) {
             const t = p / 0.36;
-            spineYaw = -0.85 * s * t;
-            spinePitch = -0.22 * t;
-            rShX = THREE.MathUtils.lerp(-1.1, -2.58, t);
-            rShZ = -0.48 * s;
-            rElX = -1.52;
-            oShX = -2.2;
+            spineYaw = -0.82 * s * t;
+            spinePitch = -0.20 * t;
+            rShX = THREE.MathUtils.lerp(-1.0, -2.05, t);
+            rShY = -0.35 * s * t;
+            rShZ = -0.52 * s;
+            rElX = -1.35;
+            rWrX = -0.18;
+            oShX = -2.05;
           } else {
             const t = (p - 0.36) / 0.64;
-            spineYaw = THREE.MathUtils.lerp(-0.85 * s, 0.32 * s, t);
-            rShX = THREE.MathUtils.lerp(-2.58, -0.78, t);
-            rShY = 0.42 * s * t; // Cross-body carving slice motion
-            rElX = THREE.MathUtils.lerp(-1.52, -0.42, t);
-            rWrZ = 0.55 * s * Math.sin(t * Math.PI);
+            spineYaw = THREE.MathUtils.lerp(-0.82 * s, 0.30 * s, t);
+            rShX = THREE.MathUtils.lerp(-2.05, -0.75, t);
+            rShY = THREE.MathUtils.lerp(-0.35 * s, 0.48 * s, t);
+            rElX = THREE.MathUtils.lerp(-1.35, -0.38, t);
+            rWrX = THREE.MathUtils.lerp(-0.18, 0.35, t);
+            rWrY = 0.32 * s * t;
+            rWrZ = 0.45 * s * Math.sin(t * Math.PI);
           }
           break;
         }
 
         case 'BACKHAND_WHIP':
         case 'BACKHAND_SMASH': {
-          // Full back-to-net turn (spineYaw = +1.38 * s) + high elbow lead + explosive backhand supination whip!
+          // Full back-to-net turn + high elbow lead + explosive thumb-driven supination whip!
           const isBSmash = this.swingStyle === 'BACKHAND_SMASH';
           if (p < 0.34) {
             const t = p / 0.34;
-            spineYaw = THREE.MathUtils.lerp(0.4 * s, 1.42 * s, t); // Back turns toward net!
+            spineYaw = THREE.MathUtils.lerp(0.4 * s, 1.38 * s, t);
             spinePitch = 0.10 * t;
-            rShX = THREE.MathUtils.lerp(-0.7, isBSmash ? -1.45 : -1.05, t);
-            rShY = 0.78 * s * t; // Draws elbow across chest
-            rElX = THREE.MathUtils.lerp(-1.0, -1.65, t);
+            rShX = THREE.MathUtils.lerp(-0.65, isBSmash ? -1.25 : -0.95, t);
+            rShY = 0.88 * s * t;
+            rShZ = -0.45 * s * t;
+            rElX = THREE.MathUtils.lerp(-0.98, -1.45, t);
+            rWrX = -0.22;
+            rWrY = -0.45 * s * t;
           } else if (p < 0.68) {
             const t = (p - 0.34) / 0.34;
-            spineYaw = THREE.MathUtils.lerp(1.42 * s, 0.95 * s, t);
-            rShX = THREE.MathUtils.lerp(isBSmash ? -1.45 : -1.05, isBSmash ? -1.95 : -1.65, t);
-            rShY = THREE.MathUtils.lerp(0.78 * s, -0.25 * s, t);
-            rShZ = -0.55 * s * t;
-            rElX = THREE.MathUtils.lerp(-1.65, -0.15, t); // Snaps straight out!
-            rWrX = -0.55 * t; // Thumb-driven supination snap!
+            spineYaw = THREE.MathUtils.lerp(1.38 * s, 0.92 * s, t);
+            rShX = THREE.MathUtils.lerp(isBSmash ? -1.25 : -0.95, isBSmash ? -1.82 : -1.52, t);
+            rShY = THREE.MathUtils.lerp(0.88 * s, -0.18 * s, t);
+            rShZ = -0.52 * s * t;
+            rElX = THREE.MathUtils.lerp(-1.45, -0.14, t);
+            rWrX = THREE.MathUtils.lerp(-0.22, 0.28, t);
+            rWrY = THREE.MathUtils.lerp(-0.45 * s, -1.15 * s, t); // Supination turns back of string bed to net!
           } else {
             const t = (p - 0.68) / 0.32;
-            spineYaw = THREE.MathUtils.lerp(0.95 * s, 0.15 * s, t);
-            rShX = THREE.MathUtils.lerp(-1.65, -0.65, t);
-            rElX = THREE.MathUtils.lerp(-0.15, -0.9, t);
+            spineYaw = THREE.MathUtils.lerp(0.92 * s, 0.12 * s, t);
+            rShX = THREE.MathUtils.lerp(-1.52, -0.62, t);
+            rShY = THREE.MathUtils.lerp(-0.18 * s, 0.35 * s, t);
+            rElX = THREE.MathUtils.lerp(-0.14, -0.88, t);
+            rWrX = 0.18;
+            rWrY = THREE.MathUtils.lerp(-1.15 * s, 0.10 * s, t);
           }
           break;
         }
@@ -1182,12 +1238,13 @@ export class BadmintonPlayer {
         case 'FLAT_DRIVE': {
           // Fast horizontal mid-court forearm whip out in front of shoulder
           const swing = p < 0.25 ? THREE.MathUtils.lerp(0, -1, p / 0.25) : THREE.MathUtils.lerp(-1, 1, (p - 0.25) / 0.75);
-          spineYaw = swing * 0.42 * s;
-          rShX = -1.22;
-          rShZ = -0.55 * s;
-          rShY = swing * 0.52 * s;
-          rElX = -0.65 + Math.abs(swing) * 0.35;
-          rWrX = swing * 0.45;
+          spineYaw = swing * 0.38 * s;
+          rShX = -1.05;
+          rShZ = -0.52 * s;
+          rShY = (0.15 + swing * 0.45) * s;
+          rElX = -0.58 + Math.abs(swing) * 0.25;
+          rWrX = 0.18 + swing * 0.36;
+          rWrY = (0.35 + swing * 0.35) * s;
           break;
         }
 
@@ -1195,26 +1252,30 @@ export class BadmintonPlayer {
           // Aggressive front-court tap-kill with raised elbow & sharp wrist tap downward!
           const tap = p < 0.25 ? p / 0.25 : 1 - (p - 0.25) / 0.75;
           spinePitch = 0.18 * tap;
-          rShX = -1.68 + (p > 0.25 ? 0.55 * ((p - 0.25) / 0.75) : 0);
-          rShZ = -0.22 * s;
-          rElX = -0.45;
-          rWrX = p < 0.25 ? -0.35 : 0.85 * Math.sin(((p - 0.25) / 0.75) * Math.PI);
+          rShX = -1.48 + (p > 0.25 ? 0.48 * ((p - 0.25) / 0.75) : 0);
+          rShY = 0.18 * s;
+          rShZ = -0.24 * s;
+          rElX = -0.42;
+          rWrX = p < 0.25 ? -0.10 : 0.72 * Math.sin(((p - 0.25) / 0.75) * Math.PI);
+          rWrY = 0.62 * s;
           break;
         }
 
         case 'NET_LUNGE_FINESSE': {
           // Classic extended-arm net play (Spin Net / Cross Net / Net Push / Smash Block)
-          // Racket arm reaches forward horizontally while non-racket arm extends backward like wings for balance!
           const reach = Math.sin(Math.min(1, p * 1.35) * Math.PI * 0.85);
-          spineYaw = -0.32 * s * reach;
-          rShX = THREE.MathUtils.lerp(-0.65, -1.28, reach);
-          rShZ = -0.15 * s;
-          rElX = THREE.MathUtils.lerp(-0.95, -0.18, reach); // Extended arm reaching toward shuttle!
-          rWrZ = 0.48 * s * Math.sin(p * Math.PI); // Delicate tumbling slice at the fingers!
-          // Non-racket balance arm gracefully extended behind!
-          oShX = THREE.MathUtils.lerp(-0.45, 0.58, reach);
+          spineYaw = -0.28 * s * reach;
+          rShX = THREE.MathUtils.lerp(-0.58, -1.18, reach);
+          rShY = THREE.MathUtils.lerp(0.42 * s, 0.12 * s, reach);
+          rShZ = -0.16 * s;
+          rElX = THREE.MathUtils.lerp(-0.88, -0.16, reach); // Extended arm reaching toward shuttle!
+          rWrX = THREE.MathUtils.lerp(0.18, 0.42, reach);   // Racket stretches horizontally forward!
+          rWrY = THREE.MathUtils.lerp(0.15 * s, -0.42 * s, reach); // Palm-up horizontal net blade!
+          rWrZ = 0.36 * s * Math.sin(p * Math.PI);
+          // Non-racket balance arm gracefully extended behind like wings!
+          oShX = THREE.MathUtils.lerp(-0.48, 0.55, reach);
           oShZ = THREE.MathUtils.lerp(0.28 * s, 0.68 * s, reach);
-          oElX = THREE.MathUtils.lerp(-0.85, -0.20, reach);
+          oElX = THREE.MathUtils.lerp(-0.88, -0.20, reach);
           break;
         }
 
@@ -1222,47 +1283,67 @@ export class BadmintonPlayer {
           // Low defensive scoop -> upward sweep to deep baseline
           if (p < 0.28) {
             const t = p / 0.28;
-            spineYaw = -0.38 * s * t;
-            rShX = THREE.MathUtils.lerp(-0.5, 0.42, t); // Drops racket low behind hip
-            rElX = -0.45;
+            spineYaw = -0.36 * s * t;
+            rShX = THREE.MathUtils.lerp(-0.45, 0.28, t); // Drops racket low beside hip
+            rShY = 0.12 * s;
+            rShZ = -0.28 * s;
+            rElX = -0.35;
+            rWrX = 0.42;
+            rWrY = 0.48 * s;
           } else {
             const t = (p - 0.28) / 0.72;
-            spineYaw = THREE.MathUtils.lerp(-0.38 * s, 0.35 * s, t);
-            rShX = THREE.MathUtils.lerp(0.42, -1.68, t); // Sweeps powerfully upward!
-            rElX = THREE.MathUtils.lerp(-0.45, -0.85, t);
-            rWrX = -0.45 * Math.sin(t * Math.PI);
+            spineYaw = THREE.MathUtils.lerp(-0.36 * s, 0.32 * s, t);
+            rShX = THREE.MathUtils.lerp(0.28, -1.48, t); // Sweeps powerfully upward in front!
+            rShY = THREE.MathUtils.lerp(0.12 * s, 0.38 * s, t);
+            rElX = THREE.MathUtils.lerp(-0.35, -0.82, t);
+            rWrX = THREE.MathUtils.lerp(0.42, 0.05, t);
+            rWrY = 0.48 * s;
           }
           break;
         }
 
         case 'SERVE_SHORT_BACKHAND': {
           // Authentic Modern Pro Backhand Short Serve!
-          // Left hand holds shuttle in front of waist, racket elbow raised horizontally across abdomen, gentle thumb push!
-          const push = p < 0.3 ? 0 : Math.sin(((p - 0.3) / 0.7) * Math.PI);
-          spinePitch = 0.16;
-          rShX = -0.78 - push * 0.22;
-          rShY = 0.52 * s;
-          rShZ = -0.58 * s;
-          rElX = -1.25 + push * 0.38;
-          rWrX = -0.35 * push;
-          oShX = -0.85 + p * 0.35; // Off-hand releases shuttle & drops away
-          oElX = -0.75;
+          // Racket elbow raised on racket side, racket head inverted downward across waist behind shuttle, crisp thumb flick!
+          const push = p < 0.28 ? 0 : Math.sin(((p - 0.28) / 0.72) * Math.PI);
+          spinePitch = 0.15;
+          spineYaw = 0.06 * s;
+          rShX = -0.30 - push * 0.22;
+          rShY = (0.90 - push * 0.18) * s;
+          rShZ = -0.80 * s;
+          rElX = -1.26 + push * 0.36;
+          rWrX = -0.14 + push * 0.38;
+          rWrY = 2.38 * s;
+          rWrZ = 0.14 * s;
+          oShX = -0.62 + p * 0.42; // Off-hand releases shuttle & drops cleanly out of the way
+          oShY = 0.15 * s;
+          oShZ = (0.10 + p * 0.22) * s;
+          oElX = -0.44;
           break;
         }
 
         case 'SERVE_HIGH_FOREHAND':
         default: {
-          if (p < 0.3) {
-            const t = p / 0.3;
-            spineYaw = -0.48 * s * t;
-            rShX = THREE.MathUtils.lerp(-0.4, 0.55, t);
-            rElX = -0.35;
-            oShX = -0.95;
+          if (p < 0.30) {
+            const t = p / 0.30;
+            spineYaw = -0.46 * s * t;
+            rShX = THREE.MathUtils.lerp(-0.42, 0.45, t);
+            rShZ = -0.32 * s;
+            rElX = -0.32;
+            rWrX = 0.38;
+            rWrY = 0.48 * s;
+            oShX = -0.78;
+            oShY = 0.12 * s;
+            oElX = -0.45;
           } else {
-            const t = (p - 0.3) / 0.7;
-            spineYaw = THREE.MathUtils.lerp(-0.48 * s, 0.42 * s, t);
-            rShX = THREE.MathUtils.lerp(0.55, -1.85, t);
-            rElX = THREE.MathUtils.lerp(-0.35, -0.95, t);
+            const t = (p - 0.30) / 0.70;
+            spineYaw = THREE.MathUtils.lerp(-0.46 * s, 0.38 * s, t);
+            rShX = THREE.MathUtils.lerp(0.45, -1.58, t);
+            rShY = 0.42 * s * t;
+            rElX = THREE.MathUtils.lerp(-0.32, -0.86, t);
+            rWrX = THREE.MathUtils.lerp(0.38, 0.08, t);
+            rWrY = 0.52 * s;
+            oShX = THREE.MathUtils.lerp(-0.78, -0.35, t);
           }
           break;
         }
@@ -1276,7 +1357,7 @@ export class BadmintonPlayer {
 
     this.racketArm.shoulder.rotation.set(rShX, rShY, rShZ);
     this.racketArm.elbow.rotation.x = rElX;
-    this.racketArm.wrist.rotation.set(rWrX, 0, rWrZ);
+    this.racketArm.wrist.rotation.set(rWrX, rWrY, rWrZ);
 
     this.offArm.shoulder.rotation.set(oShX, oShY, oShZ);
     this.offArm.elbow.rotation.x = oElX;
@@ -1358,14 +1439,26 @@ export class BadmintonPlayer {
   }
 
   setServeStance(isBackhandReady = true) {
-    // Subtle ready pose before serve
-    if (this.swingTimer <= 0 && isBackhandReady) {
-      const s = this.handDir;
-      this.chest.rotation.set(0.14, 0.05 * s, 0);
-      this.racketArm.shoulder.rotation.set(-0.78, 0.48 * s, -0.52 * s);
-      this.racketArm.elbow.rotation.x = -1.2;
-      this.offArm.shoulder.rotation.set(-0.85, -0.28 * s, 0.2 * s);
-      this.offArm.elbow.rotation.x = -0.75;
+    if (this.swingTimer > 0) return;
+    const s = this.handDir;
+    if (isBackhandReady) {
+      // Authentic BWF Backhand Short-Serve Stance:
+      // Off-hand holds shuttle by feathers out at waist; racket elbow raised on racket side with racket head angled down behind shuttle!
+      this.chest.rotation.set(0.15, 0.06 * s, 0);
+      this.neck.rotation.set(-0.06, -0.04 * s, 0);
+      this.racketArm.shoulder.rotation.set(-0.30, 0.74 * s, -0.82 * s);
+      this.racketArm.elbow.rotation.x = -1.24;
+      this.racketArm.wrist.rotation.set(-0.18, 2.32 * s, 0.14 * s);
+      this.offArm.shoulder.rotation.set(-0.62, 0.15 * s, 0.10 * s);
+      this.offArm.elbow.rotation.x = -0.44;
+    } else {
+      // Classic Forehand High-Serve Stance: side-on weight shift, shuttle held out front, racket cocked back-low
+      this.chest.rotation.set(0.08, -0.38 * s, 0);
+      this.racketArm.shoulder.rotation.set(0.22, -0.12 * s, -0.30 * s);
+      this.racketArm.elbow.rotation.x = -0.42;
+      this.racketArm.wrist.rotation.set(0.32, 0.45 * s, 0);
+      this.offArm.shoulder.rotation.set(-0.74, 0.12 * s, 0.12 * s);
+      this.offArm.elbow.rotation.x = -0.42;
     }
   }
 

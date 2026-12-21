@@ -1389,10 +1389,12 @@ function animate(now) {
     const handOffset = player.handDir === 1 ? -0.18 : 0.18;
     shuttle.placeForServe(new THREE.Vector3(player.pos.x + handOffset, 1.02, player.pos.z - 0.36), true);
   } else if (gameState === 'AI_SERVE') {
+    const isShort = playMode === 'online' ? true : ai.serveIsShort;
+    aiChar.setServeStance(isShort);
     const handOffset = aiChar.handDir === 1 ? -0.18 : 0.18;
     shuttle.placeForServe(
       new THREE.Vector3(aiChar.pos.x + handOffset, 1.02, aiChar.pos.z + 0.36),
-      playMode === 'online' ? true : ai.serveIsShort
+      isShort
     );
   }
 
