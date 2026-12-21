@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AeroShuttle 3D — 羽毛球传奇竞技模拟器</title>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top Scoreboard HUD -->
+    <header id="hud-top">
+      <div class="score-pill">
+        <div class="player-tag player-you">
+          <span class="serve-dot" id="serve-dot-player"></span>
+          <span class="color-chip" id="chip-player"></span>
+          <span class="name" id="player-name-label">林丹 (你)</span>
+          <span class="score" id="score-player">0</span>
+        </div>
+        <div class="score-center">
+          <div class="match-meta" id="match-meta">11分制 · 单打</div>
+          <div class="rally-badge" id="rally-badge">回合 0</div>
+        </div>
+        <div class="player-tag player-ai">
+          <span class="score" id="score-ai">0</span>
+          <span class="name" id="ai-name-label">李宗伟 (竞技)</span>
+          <span class="color-chip" id="chip-ai"></span>
+          <span class="serve-dot" id="serve-dot-ai"></span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-sound" class="icon-btn" title="音效开关">🔊</button>
+        <button id="btn-restart" class="icon-btn" title="重新开始">↻ 重开</button>
+        <button id="btn-menu" class="icon-btn" title="切换角色/菜单">☰ 选人/菜单</button>
+      </div>
+    </header>
+
+    <!-- Speed, Technique & Signature Readout -->
+    <div id="shot-telemetry" class="hidden">
+      <div class="telemetry-top">
+        <span id="telemetry-sig" class="sig-pill hidden">★ 招牌技</span>
+        <span id="telemetry-type">头顶突击杀 ROUND-HEAD SMASH</span>
+      </div>
+      <div id="telemetry-speed">332 km/h</div>
+    </div>
+
+    <!-- Center Callout Banner -->
+    <div id="center-banner" class="hidden">
+      <div id="banner-main">PERFECT!</div>
+      <div id="banner-sub">你得分 · 发球权</div>
+    </div>
+
+    <!-- Floating Timing Feedback -->
+    <div id="timing-toast" class="hidden">PERFECT!</div>
+
+    <!-- Serve Hint -->
+    <div id="serve-prompt" class="hidden">
+      <span class="key-cap">右键</span> 反手发网前小球 &nbsp;|&nbsp;
+      <span class="key-cap">左键</span> 正手高远发球 &nbsp;|&nbsp;
+      <span class="key-cap">E+左键</span> 偷发后场平快球
+    </div>
+
+    <!-- Bottom HUD: Stamina & Nuanced Controls Guide -->
+    <footer id="hud-bottom">
+      <div class="stamina-card">
+        <div class="stamina-header">
+          <span id="stamina-char-tag">体能 STAMINA</span>
+          <span id="stamina-hint">Shift 跨步冲刺</span>
+        </div>
+        <div class="stamina-bar-bg">
+          <div class="stamina-bar-fill" id="stamina-fill"></div>
+        </div>
+      </div>
+
+      <div class="controls-strip">
+        <div class="ctrl-item"><span class="key-cap">WASD</span> 步法</div>
+        <div class="ctrl-item"><span class="key-cap">Shift</span> 冲刺跨步</div>
+        <div class="ctrl-item"><span class="key-cap">左键</span> 高远 / 平抽 / 网前推压</div>
+        <div class="ctrl-item"><span class="key-cap">右键</span> 劈吊 / 展搓·勾对角 / 接杀挡网</div>
+        <div class="ctrl-item"><span class="key-cap">空格</span> 跳杀 / 封网扑杀 / 低点挑球</div>
+        <div class="ctrl-item"><span class="key-cap">E</span> 突击点杀·平高·停顿假动作</div>
+      </div>
+    </footer>
+
+    <!-- Start / Character Selection Overlay -->
+    <div id="menu-overlay">
+      <div class="menu-card wide-card">
+        <div class="menu-header">
+          <div>
+            <div class="brand-badge">AERO SHUTTLE 3D · LEGENDS EDITION</div>
+            <h1>羽毛球传奇竞技模拟器</h1>
+          </div>
+          <p class="subtitle">16关节拟真动作 · 15种真实羽球细腻技术 · 传奇球星打法与招牌绝技</p>
+        </div>
+
+        <div class="menu-grid">
+          <!-- Left Column: Player Legend Picker & Stats -->
+          <div class="roster-panel">
+            <div class="panel-title">选择你的出战球星 <span class="hand-pill" id="player-hand-pill">左手持拍 · 1.78m</span></div>
+            <div class="char-grid" id="player-char-grid"></div>
+
+            <div class="char-detail-card" id="player-detail-card">
+              <div class="detail-head">
+                <div>
+                  <strong id="detail-name">林丹</strong>
+                  <span id="detail-title">超级丹 · 全满贯王者</span>
+                </div>
+                <span class="style-tag" id="detail-tag">左手持拍 · 头顶暴力突击</span>
+              </div>
+
+              <div class="stats-bars" id="player-stats-bars"></div>
+
+              <div class="sig-box">
+                <span class="sig-label">★ 招牌特技</span>
+                <strong id="detail-sig-name">太极头顶暴杀</strong>
+                <p id="detail-sig-desc"></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Opponent Picker, Match Settings & Technique Guide -->
+          <div class="settings-panel">
+            <div class="panel-title">选择 AI 对手球星 <span class="hand-pill" id="ai-style-pill">弹簧步法 · 变速突击点杀</span></div>
+            <div class="char-grid compact-grid" id="ai-char-grid"></div>
+
+            <div class="settings-row">
+              <div class="menu-section">
+                <label>AI 竞技强度</label>
+                <div class="seg-group" id="difficulty-group">
+                  <button data-diff="easy">休闲</button>
+                  <button data-diff="medium" class="active">竞技</button>
+                  <button data-diff="hard">大师</button>
+                </div>
+              </div>
+
+              <div class="menu-section">
+                <label>比赛分制</label>
+                <div class="seg-group" id="points-group">
+                  <button data-pts="11" class="active">11 分快赛</button>
+                  <button data-pts="21">21 分标准赛</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="tech-guide-box">
+              <div class="guide-title">真实羽球细腻技术操作（自动结合场上位置与鼠标瞄准）：</div>
+              <div class="guide-grid">
+                <div><b>后场进攻：</b><code>空格</code> 虾弓跳杀 / 头顶暴杀；<code>E+空格</code> 快速点杀</div>
+                <div><b>后场拉吊：</b><code>左键</code> 高远（<code>E+左键</code> 平高压底角）；<code>右键</code> 滑板劈吊</div>
+                <div><b>网前博弈：</b><code>右键</code> 瞄直线=贴网展搓、瞄斜线=鬼魅勾对角；<code>左键</code> 推压底角</div>
+                <div><b>封网与接杀：</b>网前高球 <code>空格</code> 封网扑杀；接重杀时按 <code>右键</code> 卸力挡网守转攻！</div>
+              </div>
+            </div>
+
+            <button id="btn-start-game" class="primary-btn">开始巅峰对决</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
