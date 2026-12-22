@@ -94,10 +94,10 @@ renderer.toneMappingExposure = 1.08;
 
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 120);
-const camBasePos = new THREE.Vector3(0, 4.75, 11.35);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 130);
+const camBasePos = new THREE.Vector3(0, 6.65, 14.75);
 camera.position.copy(camBasePos);
-camera.lookAt(0, 1.15, -1.2);
+camera.lookAt(0, 0.92, -0.45);
 
 const arena = buildArena(scene);
 const sound = new SoundManager();
@@ -174,10 +174,13 @@ let cameraZoomPunch = 0;
 let toastTimer = 0;
 let telemetryTimer = 0;
 
-// Jump-Smash Charge State
+// Jump-Smash Charge State (Two-stage: Ground Pre-Charge while positioning -> Airborne Leap & Slow-Mo at strike window)
 let smashCharging = false;
+let smashAirborne = false;
+let smashChargeStyle = 'FOREHAND';
 let smashChargeRatio = 0;
 let smashChargeAutoFired = false;
+let spaceConsumedThisShot = false;
 
 // Online Multiplayer State
 let remotePeerState = null;
@@ -354,6 +357,7 @@ function handleOnlineRelay(data) {
       );
       spawnImpactBurst(startPos, trailColor, data.isMaxSmash ? 1.7 : isHeavy ? 1.3 : 0.85);
       player.triggerSplitStep();
+      spaceConsumedThisShot = false;
 
       rallyHits = data.rallyHits || rallyHits + 1;
       gameState = 'RALLY';
@@ -511,6 +515,7 @@ function showTelemetry(shotType, launchSpeedMps, isSignature = false, isMaxSmash
 
 function cancelActiveCharge() {
   smashCharging = false;
+  smashAirborne = false;
   smashChargeRatio = 0;
   smashChargeAutoFired = false;
   player.cancelSmashCharge();
@@ -711,13 +716,20 @@ function executePlayerServe(isShort) {
 }
 
 /**
- * Initiates Airborne Jump-Smash Charge when player presses & holds Space on a high incoming ball!
+ * Initiates Two-Stage Jump-Smash Charge when player presses/holds Space on an incoming ball:
+ *  - Stage 1 (Pre-Charge): If ball is still far away, allows full-speed running to landing spot while pre-charging.
+ *  - Stage 2 (Airborne Leap): Automatically leaps into coiled Shrimp-Arch pose & bullet-time as ball enters strike zone!
  */
 function tryBeginJumpSmashCharge() {
-  if (gameState !== 'RALLY' || !shuttle.inFlight || shuttle.lastHitter === 'player') {
+  if (
+    gameState !== 'RALLY' ||
+    !shuttle.inFlight ||
+    shuttle.lastHitter === 'player' ||
+    spaceConsumedThisShot
+  ) {
     return false;
   }
-  // If holding E, user wants an instant compact Stick Smash rather than a long jump charge
+  // Holding E + Space triggers instant compact Stick Smash
   if (keys.has('KeyE')) return false;
 
   const sPos = shuttle.pos;
@@ -725,42 +737,44 @@ function tryBeginJumpSmashCharge() {
   const maxReach = bonuses.reachRadius || 1.64;
   const horizDist = Math.hypot(sPos.x - player.pos.x, sPos.z - player.pos.z);
 
-  // Instant Net Kill or Low Passive Lift shouldn't charge — fire immediately!
-  if (sPos.z < 2.15 && sPos.y >= 1.48 && horizDist <= maxReach) {
+  // Instant Front-Court Net Kill or Very Low Passive Rescue shouldn't enter jump charge — fire immediately!
+  if (sPos.z < 2.05 && sPos.y >= 1.45 && horizDist <= maxReach * 1.05) {
     return false;
   }
-  if (sPos.y < 1.38 && shuttle.vel.y <= 0.2 && horizDist <= maxReach) {
+  if (sPos.y < 1.08 && shuttle.vel.y <= 0 && horizDist <= maxReach * 1.05) {
     return false;
   }
 
-  // Only enter Airborne Jump-Smash Charge on mid/backcourt high balls (or when right under an overhead ball),
-  // never trapping the player in mid-air when opponent plays a short tight net shot!
-  const isSmashableDepth =
-    shuttle.predictedLanding.z >= 1.95 ||
-    (horizDist <= maxReach * 1.12 && sPos.y >= 1.62);
+  // Engage charge on any mid/backcourt incoming ball (or any ball currently above net height!)
+  const isSmashableBall =
+    shuttle.predictedLanding.z >= 1.65 ||
+    (horizDist <= maxReach * 1.25 && sPos.y >= 1.25);
 
-  const ballComingHigh =
-    isSmashableDepth &&
-    ((sPos.y >= 1.48 && sPos.z > -1.8) ||
-      (shuttle.predictedLanding.z >= 2.2 && shuttle.vel.y > 0.4));
-
-  if (!ballComingHigh) return false;
+  if (!isSmashableBall) return false;
 
   const localShuttleX = -(sPos.x - player.pos.x);
   const backhandOffset = localShuttleX * player.handDir;
   const roundHeadLimit = bonuses.roundHeadRange ?? 0.72;
 
-  let chargeStyle = 'FOREHAND';
+  smashChargeStyle = 'FOREHAND';
   if (backhandOffset > roundHeadLimit && bonuses.canBackhandSmash) {
-    chargeStyle = 'BACKHAND';
-  } else if (backhandOffset > 0.22 && backhandOffset <= roundHeadLimit) {
-    chargeStyle = 'ROUND_HEAD';
+    smashChargeStyle = 'BACKHAND';
+  } else if (backhandOffset > 0.20) {
+    smashChargeStyle = 'ROUND_HEAD';
   }
 
   smashCharging = true;
-  smashChargeRatio = 0.04;
+  smashChargeRatio = 0.08;
   smashChargeAutoFired = false;
-  player.startSmashCharge(chargeStyle);
+
+  // Jump immediately if shuttle is already approaching strike zone; otherwise pre-charge while running!
+  if (horizDist <= maxReach * 1.75 && sPos.z >= 0.0 && sPos.y >= 1.18) {
+    smashAirborne = true;
+    player.startSmashCharge(smashChargeStyle);
+  } else {
+    smashAirborne = false;
+  }
+
   smashChargeHud.classList.remove('hidden');
   return true;
 }
@@ -778,10 +792,10 @@ function tryExecutePlayerSwing(actionType, chargeInfo = null) {
   if (shuttle.pos.z < -0.14) return false;
 
   const bonuses = player.legend.bonuses || {};
-  // Slightly more forgiving reach envelope during an airborne charged jump smash!
-  const reachBoost = chargeInfo ? 1.12 : 1.0;
+  // Generous airborne strike envelope when unleashing a Charged Jump Smash!
+  const reachBoost = chargeInfo ? 1.24 : 1.0;
   const maxReach = (bonuses.reachRadius || 1.64) * reachBoost;
-  const maxReachH = (bonuses.maxReachHeight || 3.45) + (chargeInfo ? 0.28 : 0);
+  const maxReachH = (bonuses.maxReachHeight || 3.45) + (chargeInfo ? 0.45 : 0);
 
   const horizDist = Math.hypot(shuttle.pos.x - player.pos.x, shuttle.pos.z - player.pos.z);
   const vertOK = shuttle.pos.y >= 0.20 && shuttle.pos.y <= maxReachH;
@@ -790,19 +804,20 @@ function tryExecutePlayerSwing(actionType, chargeInfo = null) {
     return false;
   }
 
-  const sweetRadius = maxReach * 0.58;
+  const sweetRadius = maxReach * 0.60;
   const distPenalty = Math.max(0, (horizDist - sweetRadius) / (maxReach - sweetRadius));
-  const lowPenalty = shuttle.pos.y < 0.82 ? (0.82 - shuttle.pos.y) * 0.52 : 0;
-  const quality = THREE.MathUtils.clamp(1.0 - distPenalty * 0.42 - lowPenalty, 0.40, 1.0);
+  const lowPenalty = !chargeInfo && shuttle.pos.y < 0.82 ? (0.82 - shuttle.pos.y) * 0.52 : 0;
+  const quality = THREE.MathUtils.clamp(1.0 - distPenalty * 0.40 - lowPenalty, 0.42, 1.0);
 
   let timingLabel = quality >= 0.82 ? 'PERFECT!' : quality >= 0.60 ? 'GREAT' : 'STRETCHED 被动';
   let timingClass = quality >= 0.82 ? 'perfect' : quality >= 0.60 ? 'good' : 'weak';
 
   const isFinesseMod = keys.has('KeyE');
+  const rawShuttleY = shuttle.pos.y;
   const sPos = shuttle.pos.clone();
-  // Elevate effective smash contact height when player jumped into the air!
-  if (chargeInfo && player.jumpY > 0.15) {
-    sPos.y = Math.max(sPos.y, 1.85 + player.jumpY * 1.15);
+  // Elevate effective smash contact height when executing a Charged Jump Smash so it NEVER turns into a clear/lift!
+  if (chargeInfo && rawShuttleY >= 0.98) {
+    sPos.y = Math.max(sPos.y, 2.22 + Math.max(player.jumpY, 0.25) * 0.85);
   }
 
   const localShuttleX = -(sPos.x - player.pos.x);
@@ -826,7 +841,31 @@ function tryExecutePlayerSwing(actionType, chargeInfo = null) {
   let isSignature = false;
   let extraDeception = 0;
 
-  if (sPos.z < 2.35 && !chargeInfo) {
+  // --- DEDICATED CHARGED JUMP-SMASH OVERRIDE (100% Guaranteed Smash — Never degrades into High Clear!) ---
+  if (actionType === 'SPACE' && chargeInfo && rawShuttleY >= 0.98) {
+    doJump = true;
+    doLunge = false;
+    if (player.stamina > 8) {
+      player.stamina = Math.max(0, player.stamina - 11 * (bonuses.staminaDrainMul ?? 1));
+    }
+    if (backhandOffset > roundHeadLimit && bonuses.canBackhandSmash) {
+      shotType = SHOT_TYPES.BACKHAND_SMASH;
+      swingAnim = 'BACKHAND_SMASH';
+      tz = THREE.MathUtils.clamp(tz, -5.4, -2.0);
+      isSignature = true;
+    } else if (backhandOffset > 0.20) {
+      shotType = SHOT_TYPES.ROUND_HEAD_SMASH;
+      swingAnim = 'ROUND_HEAD_SMASH';
+      tz = THREE.MathUtils.clamp(tz, -5.5, -1.95);
+      if (player.legend.id === 'lindan') isSignature = true;
+    } else {
+      shotType = SHOT_TYPES.SMASH;
+      swingAnim = 'JUMP_SMASH';
+      const minSmashZ = player.legend.id === 'axelsen' ? -1.72 : -1.95;
+      tz = THREE.MathUtils.clamp(tz, -5.6, minSmashZ);
+      if (player.legend.id === 'axelsen') isSignature = true;
+    }
+  } else if (sPos.z < 2.35 && !chargeInfo) {
     if (actionType === 'SPACE') {
       if (sPos.y >= 1.48 && sPos.z < 2.15) {
         shotType = SHOT_TYPES.NET_KILL;
@@ -886,17 +925,22 @@ function tryExecutePlayerSwing(actionType, chargeInfo = null) {
     }
   } else if (backhandOffset > roundHeadLimit && sPos.y >= 1.05) {
     if (actionType === 'SPACE') {
-      if (bonuses.canBackhandSmash && sPos.y >= 1.55) {
+      if (bonuses.canBackhandSmash && sPos.y >= 1.35) {
         shotType = SHOT_TYPES.BACKHAND_SMASH;
         swingAnim = 'BACKHAND_SMASH';
         doJump = player.stamina > 10;
         if (doJump) player.stamina = Math.max(0, player.stamina - 11);
         tz = THREE.MathUtils.clamp(tz, -5.3, -2.1);
         isSignature = true;
+      } else if (sPos.y >= 1.42 && backhandOffset <= roundHeadLimit + 0.65) {
+        // Stretch round-the-head stick smash instead of turning Space into a passive clear!
+        shotType = SHOT_TYPES.STICK_SMASH;
+        swingAnim = 'ROUND_HEAD_SMASH';
+        tz = THREE.MathUtils.clamp(tz, -5.2, -2.3);
       } else {
-        shotType = SHOT_TYPES.BACKHAND_CLEAR;
+        shotType = SHOT_TYPES.DRIVE;
         swingAnim = 'BACKHAND_WHIP';
-        tz = THREE.MathUtils.clamp(tz, -COURT.HALF_LENGTH + 0.25, -4.8);
+        tz = THREE.MathUtils.clamp(tz, -5.5, -3.0);
       }
     } else if (actionType === 'RIGHT') {
       shotType = SHOT_TYPES.BACKHAND_DROP;
@@ -917,11 +961,11 @@ function tryExecutePlayerSwing(actionType, chargeInfo = null) {
     const isRoundHead = backhandOffset > 0.22;
 
     if (actionType === 'SPACE') {
-      if (sPos.y >= 1.48) {
-        if (isFinesseMod || (!chargeInfo && sPos.y < 1.85)) {
+      if (sPos.y >= 1.16) {
+        if (isFinesseMod || (!chargeInfo && sPos.y < 1.72)) {
           shotType = SHOT_TYPES.STICK_SMASH;
           swingAnim = 'STICK_SMASH';
-          doJump = sPos.y >= 2.0 && player.stamina > 8;
+          doJump = sPos.y >= 1.95 && player.stamina > 8;
           if (doJump) player.stamina = Math.max(0, player.stamina - 7);
           tz = THREE.MathUtils.clamp(tz, -5.2, -2.2);
           if (player.legend.id === 'leechongwei') isSignature = true;
@@ -1008,6 +1052,7 @@ function tryExecutePlayerSwing(actionType, chargeInfo = null) {
     isMaxSmash,
   });
 
+  spaceConsumedThisShot = true;
   cancelActiveCharge();
 
   const isHeavyHit =
@@ -1104,15 +1149,23 @@ window.addEventListener('keyup', (e) => {
   keys.delete(e.code);
 
   if (e.code === 'Space' && smashCharging && !smashChargeAutoFired) {
+    const effectiveRatio = Math.max(0.25, Math.min(0.98, smashChargeRatio));
     const lockedCharge = {
-      ratio: smashChargeRatio,
+      ratio: effectiveRatio,
       isMaxSweet:
         smashChargeRatio >= SMASH_CHARGE.SWEET_MIN && smashChargeRatio <= SMASH_CHARGE.SWEET_MAX,
     };
+    spaceConsumedThisShot = true;
     if (!tryExecutePlayerSwing('SPACE', lockedCharge)) {
-      // Released slightly before shuttle reached racket -> buffer locked charge for 0.34s!
-      cancelActiveCharge();
-      bufferedAction = { type: 'SPACE', timer: 0.34, chargeInfo: lockedCharge };
+      // Released slightly before shuttle reached racket -> keep jump & buffer locked charge for 0.60s!
+      if (!smashAirborne) {
+        player.startSmashCharge(smashChargeStyle);
+      }
+      smashCharging = false;
+      smashAirborne = false;
+      smashChargeHud.classList.add('hidden');
+      slowmoVignette.classList.add('hidden');
+      bufferedAction = { type: 'SPACE', timer: 0.60, chargeInfo: lockedCharge };
     }
   }
 });
@@ -1227,52 +1280,98 @@ btnSound.addEventListener('click', () => {
 // ---------- Floating 3D Charge Gauge Screen Projection ----------
 const _projVec = new THREE.Vector3();
 function updateSmashChargeHUD(wallDt) {
+  // Continuously engage charge if user started holding Space slightly before shuttle became eligible!
+  if (
+    !smashCharging &&
+    !spaceConsumedThisShot &&
+    keys.has('Space') &&
+    menuOverlay.classList.contains('hidden') &&
+    gameState === 'RALLY' &&
+    shuttle.inFlight &&
+    shuttle.lastHitter !== 'player'
+  ) {
+    tryBeginJumpSmashCharge();
+  }
+
   if (!smashCharging) return;
 
-  // Fill charge bar smoothly in real wall-clock time so slow-mo makes aiming effortless!
+  const bonuses = player.legend?.bonuses || {};
+  const maxReach = bonuses.reachRadius || 1.64;
+  const horizDist = Math.hypot(shuttle.pos.x - player.pos.x, shuttle.pos.z - player.pos.z);
+
+  // Update charge style dynamically as player moves around incoming shuttle!
+  const localShuttleX = -(shuttle.pos.x - player.pos.x);
+  const backhandOffset = localShuttleX * player.handDir;
+  const roundHeadLimit = bonuses.roundHeadRange ?? 0.72;
+  if (backhandOffset > roundHeadLimit && bonuses.canBackhandSmash) {
+    smashChargeStyle = 'BACKHAND';
+  } else if (backhandOffset > 0.20) {
+    smashChargeStyle = 'ROUND_HEAD';
+  } else {
+    smashChargeStyle = 'FOREHAND';
+  }
+
+  // Transition Stage 1 (Ground Pre-Charge) -> Stage 2 (Airborne Leap) when shuttle approaches strike zone!
+  if (!smashAirborne && horizDist <= maxReach * 1.75 && shuttle.pos.z >= 0.0 && shuttle.pos.y >= 1.15) {
+    smashAirborne = true;
+    player.startSmashCharge(smashChargeStyle);
+  }
+  if (smashAirborne) {
+    player.chargeStyle = smashChargeStyle;
+  }
+
   const smashStat = player.legend?.ratings?.smash ?? 92;
   const statFillBoost = 0.94 + (smashStat - 90) * 0.012;
-  smashChargeRatio = Math.min(1.04, smashChargeRatio + SMASH_CHARGE.FILL_RATE * statFillBoost * wallDt);
-  player.chargeRatio = Math.min(1, smashChargeRatio);
+
+  if (!smashAirborne) {
+    // Stage 1: Smoothly pre-charge up to 48% while running at full speed to landing spot!
+    smashChargeRatio = Math.min(0.48, smashChargeRatio + SMASH_CHARGE.FILL_RATE * 0.65 * wallDt);
+  } else {
+    // Stage 2: Airborne full charge through Golden MAX sweet spot (76%-95%) up to 100%!
+    smashChargeRatio = Math.min(1.0, smashChargeRatio + SMASH_CHARGE.FILL_RATE * statFillBoost * wallDt);
+    player.chargeRatio = smashChargeRatio;
+  }
 
   const pct = Math.min(100, Math.round(smashChargeRatio * 100));
   chargeFillEl.style.width = `${pct}%`;
 
   const isSweet =
-    smashChargeRatio >= SMASH_CHARGE.SWEET_MIN && smashChargeRatio <= SMASH_CHARGE.SWEET_MAX;
+    smashAirborne &&
+    smashChargeRatio >= SMASH_CHARGE.SWEET_MIN &&
+    smashChargeRatio <= SMASH_CHARGE.SWEET_MAX;
   smashChargeHud.classList.toggle('max-zone', isSweet);
 
-  const smashMul = player.legend?.bonuses?.smashSpeedMul ?? 1.0;
+  const smashMul = bonuses.smashSpeedMul ?? 1.0;
   let estSpeed = THREE.MathUtils.lerp(30.5, 53.5, Math.min(1, smashChargeRatio));
   if (isSweet) estSpeed += 5.8;
   const estKmh = Math.round(estSpeed * smashMul * 6.95);
 
-  chargeZoneLabel.textContent = isSweet
-    ? '⚡ MAX 绝杀甜区!'
-    : smashChargeRatio > SMASH_CHARGE.OVERCHARGE
-      ? '过满 LATE!'
-      : '跳杀蓄力 CHARGE';
+  chargeZoneLabel.textContent = !smashAirborne
+    ? '蓄势移动 READY...'
+    : isSweet
+      ? '⚡ MAX 松手绝杀!'
+      : smashChargeRatio >= 0.96
+        ? '满蓄待发 FULL!'
+        : '跳杀蓄力 CHARGE';
   chargeKmhPreview.textContent = `${estKmh} km/h`;
 
-  // Project 3D position beside leaping player onto 2D screen!
-  _projVec.set(player.pos.x + 0.75, 1.55 + player.jumpY, player.pos.z);
+  // Project 3D position beside player onto 2D screen!
+  _projVec.set(player.pos.x + 0.78, 1.55 + player.jumpY, player.pos.z);
   _projVec.project(camera);
   const sx = (_projVec.x * 0.5 + 0.5) * window.innerWidth;
   const sy = (-_projVec.y * 0.5 + 0.5) * window.innerHeight;
   smashChargeHud.style.left = `${THREE.MathUtils.clamp(sx, 105, window.innerWidth - 105)}px`;
   smashChargeHud.style.top = `${THREE.MathUtils.clamp(sy, 75, window.innerHeight - 95)}px`;
 
-  // If held past 100% overcharge AND shuttle is already within strike envelope, auto-release!
-  if (smashChargeRatio >= 1.02 && !smashChargeAutoFired) {
-    const overInfo = { ratio: 1.01, isMaxSweet: false };
-    if (tryExecutePlayerSwing('SPACE', overInfo)) {
+  // Stage 3 Protection: If user keeps holding Space at full charge (>= 96%), automatically fire a powerful
+  // Jump Smash the moment the shuttle enters optimal strike range (NEVER expiring into a High Clear!)
+  if (smashAirborne && smashChargeRatio >= 0.96 && !smashChargeAutoFired) {
+    const fullHoldCharge = { ratio: 0.90, isMaxSweet: false };
+    if (tryExecutePlayerSwing('SPACE', fullHoldCharge)) {
       smashChargeAutoFired = true;
-    } else if (player.jumpY <= 0.02 && player.jumpVel <= 0) {
-      cancelActiveCharge();
     }
   }
 
-  // Cancel cleanly if shuttle hit the floor before player swung
   if (!shuttle.inFlight) {
     cancelActiveCharge();
   }
@@ -1332,12 +1431,14 @@ function animate(now) {
   const paceCfg = RALLY_PACE_PRESETS[paceKey] || RALLY_PACE_PRESETS.arcade;
   let shuttleTimeScale = paceCfg.shuttleTimeScale;
 
+  // Only trigger Bullet-Time slow-mo once the player has leaped into Stage 2 Airborne Charge near the shuttle!
   const nearForBulletTime =
     playMode === 'single' &&
     smashCharging &&
+    smashAirborne &&
     shuttle.inFlight &&
     shuttle.lastHitter === 'ai' &&
-    shuttle.pos.z > -0.4;
+    shuttle.pos.z > 0.0;
 
   if (nearForBulletTime) {
     shuttleTimeScale = paceCfg.chargeSlowMo;
@@ -1445,6 +1546,7 @@ function animate(now) {
         }
         spawnImpactBurst(startPos, trailColor, isAiSmash ? 1.3 : 0.85);
         player.triggerSplitStep();
+        spaceConsumedThisShot = false;
 
         rallyHits += 1;
         gameState = 'RALLY';
@@ -1568,22 +1670,24 @@ function animate(now) {
     }
   }
 
-  // Broadcast Camera Tracking + Airborne Charge Zoom + Smash Shake
+  // Full-Court Unobstructed BWF Broadcast Camera + Dynamic Backcourt Pullback + Charge Zoom
   cameraZoomPunch = Math.max(0, cameraZoomPunch - wallDt * 1.8);
-  const chargeFocusZoom = smashCharging ? smashChargeRatio * 0.35 : 0;
-  const targetCamX = player.pos.x * 0.28;
+  const chargeFocusZoom = smashAirborne ? smashChargeRatio * 0.32 : 0;
+  const backcourtPullback = Math.max(0, player.pos.z - 3.0) * 0.34;
+  const targetCamX = player.pos.x * 0.26;
   const targetCamZ =
-    camBasePos.z + (player.pos.z - 3.2) * 0.12 - cameraZoomPunch - chargeFocusZoom;
-  camera.position.x += (targetCamX - camera.position.x) * Math.min(1, wallDt * 4.8);
-  camera.position.z += (targetCamZ - camera.position.z) * Math.min(1, wallDt * 5.2);
-  camera.position.y = camBasePos.y - cameraZoomPunch * 0.25 + (smashCharging ? 0.12 : 0);
+    camBasePos.z + backcourtPullback - cameraZoomPunch - chargeFocusZoom;
+  camera.position.x += (targetCamX - camera.position.x) * Math.min(1, wallDt * 5.0);
+  camera.position.z += (targetCamZ - camera.position.z) * Math.min(1, wallDt * 5.5);
+  camera.position.y =
+    camBasePos.y + backcourtPullback * 0.16 - cameraZoomPunch * 0.22 + (smashAirborne ? 0.14 : 0);
 
   if (cameraShake > 0.001) {
     camera.position.x += (Math.random() * 2 - 1) * cameraShake;
     camera.position.y += (Math.random() * 2 - 1) * cameraShake;
     cameraShake = Math.max(0, cameraShake - wallDt * 1.45);
   }
-  camera.lookAt(player.pos.x * 0.14, 1.15 + player.jumpY * 0.18, -1.2);
+  camera.lookAt(player.pos.x * 0.15, 0.92 + player.jumpY * 0.15, -0.45);
 
   staminaFill.style.width = `${Math.round(player.stamina)}%`;
   staminaFill.style.background =

@@ -760,9 +760,9 @@ export function buildArena(scene) {
     placeABoard(x, -9.85, 0, idx + 1);
   });
 
-  // Near baseline A-boards (kept behind camera z=11.35 so standard view stays unobstructed, visible in 180° multiplayer view!)
+  // Near baseline A-boards (placed well behind elevated broadcast camera z=14.8..16.5 so rear-court view is never occluded)
   backXs.forEach((x, idx) => {
-    placeABoard(x, 12.1, Math.PI, idx);
+    placeABoard(x, 18.4, Math.PI, idx);
   });
 
   // Side perimeter A-boards (both left & right sidelines)
@@ -1264,7 +1264,7 @@ export function buildArena(scene) {
   };
 
   addStandWall('z', -1, 13.0, 34, 5, 4); // Far end behind AI
-  addStandWall('z', 1, 13.8, 34, 4, 3);  // Near end behind camera (visible in multiplayer)
+  addStandWall('z', 1, 20.2, 34, 4, 3);  // Near end kept well behind broadcast camera so rear court is 100% clear
   addStandWall('x', -1, 11.4, 32, 5, 4); // Left wing
   addStandWall('x', 1, 11.4, 32, 5, 4);  // Right wing
 
@@ -1335,7 +1335,7 @@ export function buildArena(scene) {
   arenaGroup.add(ribbonFar);
 
   const ribbonNear = new THREE.Mesh(new THREE.PlaneGeometry(40, 0.72), ribbonMat);
-  ribbonNear.position.set(0, ribbonY, 19.2);
+  ribbonNear.position.set(0, ribbonY, 25.5);
   ribbonNear.rotation.y = Math.PI;
   arenaGroup.add(ribbonNear);
 
