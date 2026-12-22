@@ -6,8 +6,8 @@ import { COURT } from './constants.js';
 // =====================================================================
 
 function createCourtMatTexture() {
-  const w = 1024;
-  const h = 2048;
+  const w = 1536;
+  const h = 3072;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -17,13 +17,13 @@ function createCourtMatTexture() {
   ctx.fillStyle = '#1562a8';
   ctx.fillRect(0, 0, w, h);
 
-  // Fine anti-slip PVC grain texture
+  // Fine anti-slip PVC pebble grain texture
   ctx.fillStyle = 'rgba(255,255,255,0.025)';
-  for (let i = 0; i < 6500; i++) {
+  for (let i = 0; i < 11000; i++) {
     ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
   }
   ctx.fillStyle = 'rgba(0,0,0,0.025)';
-  for (let i = 0; i < 3500; i++) {
+  for (let i = 0; i < 6000; i++) {
     ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
   }
 
@@ -64,15 +64,22 @@ function createCourtMatTexture() {
     ctx.stroke();
   }
 
-  // Subtle white edge trim around the green mat border
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-  ctx.lineWidth = 3;
+  // Subtle white edge trim & welded PVC seam around the green mat border
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.lineWidth = 4;
   ctx.strokeRect(gx0 + 2, gy0 + 2, gw - 4, gh - 4);
+
+  // Official BWF Level-1 Certified Mat corner stamps
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.font = '800 18px "Segoe UI", sans-serif';
+  ctx.fillText('BWF APPROVED • GRADE 1', gx0 + 24, gy0 + gh - 22);
+  ctx.restore();
 
   // Subtle on-court printed logos inside the green baseline aprons (authentic BWF look)
   ctx.save();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-  ctx.font = 'italic 900 40px "Segoe UI", system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.80)';
+  ctx.font = 'italic 900 58px "Segoe UI", system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText('AERO SHUTTLE', toX(-COURT.HALF_DOUBLES + 0.05), toY(COURT.HALF_LENGTH + 0.88));
@@ -87,20 +94,6 @@ function createCourtMatTexture() {
   ctx.fillText('AERO SHUTTLE', toX(-COURT.HALF_DOUBLES + 0.05), toY(COURT.HALF_LENGTH + 0.88));
   ctx.textAlign = 'right';
   ctx.fillText('FINALS', toX(COURT.HALF_DOUBLES - 0.05), toY(COURT.HALF_LENGTH + 0.88));
-  ctx.restore();
-
-  // Crisp subtle mid-court watermark decal inside the green zone
-  ctx.save();
-  ctx.globalAlpha = 0.24;
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'italic 900 32px "Segoe UI", system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('WORLD TOUR', w / 2, toY(-3.35));
-  ctx.save();
-  ctx.translate(w / 2, toY(3.35));
-  ctx.fillText('WORLD TOUR', 0, 0);
-  ctx.restore();
   ctx.restore();
 
   // Crisp white BWF standard boundary lines (40mm wide)
@@ -168,10 +161,30 @@ function createApronFloorTexture() {
     ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
   }
 
+  // Subtle carpet roll seams & technical zone markings on outer blue apron
+  ctx.strokeStyle = 'rgba(0, 12, 28, 0.18)';
+  ctx.lineWidth = 2;
+  for (let i = 1; i < 8; i++) {
+    const p = (w / 8) * i;
+    ctx.beginPath();
+    ctx.moveTo(p, 0);
+    ctx.lineTo(p, h);
+    ctx.stroke();
+  }
+
   // Subtle taped perimeter line around court run-off
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
   ctx.lineWidth = 4;
   ctx.strokeRect(46, 46, w - 92, h - 92);
+
+  // Dashed technical equipment box outlines near sidelines
+  ctx.save();
+  ctx.setLineDash([10, 8]);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(72, 310, 56, 76);
+  ctx.strokeRect(72, 638, 56, 76);
+  ctx.restore();
 
   // Broadcast court floor decals near sidelines
   ctx.save();
@@ -570,62 +583,101 @@ export function buildArena(scene) {
   courtMat.receiveShadow = true;
   arenaGroup.add(courtMat);
 
-  // ── 3. Pro Net Posts, Weighted Rolling Blue Bases & Crisp Tensioned Net ──
-  const postMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.28, metalness: 0.72 });
-  const baseBlueMat = new THREE.MeshStandardMaterial({ color: '#144fa3', roughness: 0.36, metalness: 0.15 });
+  // ── 3. Pro Net Posts, Weighted Rolling Blue Bases & Authentic Catenary-Sag Tensioned Net ──
+  const postMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.25, metalness: 0.78 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.3, metalness: 0.8 });
+  const baseBlueMat = new THREE.MeshStandardMaterial({ color: '#144fa3', roughness: 0.34, metalness: 0.16 });
+  const baseNavyMat = new THREE.MeshStandardMaterial({ color: '#0c2e63', roughness: 0.42, metalness: 0.15 });
   const wheelMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.82 });
 
   [-1, 1].forEach((side) => {
     const px = side * (COURT.HALF_DOUBLES + 0.05);
     const post = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.026, 0.026, COURT.NET_HEIGHT_POST, 16),
+      new THREE.CylinderGeometry(0.026, 0.028, COURT.NET_HEIGHT_POST, 18),
       postMat
     );
     post.position.set(px, COURT.NET_HEIGHT_POST / 2, 0);
     post.castShadow = true;
     arenaGroup.add(post);
 
-    // Sleek royal-blue weighted rolling base box (classic BWF broadcast look)
+    // Top pulley wheel + side tension hand-winch crank on each post
+    const pulley = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.018, 12), brassMat);
+    pulley.rotation.x = Math.PI / 2;
+    pulley.position.set(px, COURT.NET_HEIGHT_POST + 0.008, 0);
+    arenaGroup.add(pulley);
+
+    const winchBox = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.08, 0.045), baseNavyMat);
+    winchBox.position.set(px + side * 0.032, 1.02, 0);
+    arenaGroup.add(winchBox);
+
+    // Sleek sculpted royal-blue weighted rolling base (classic BWF aerodynamic counterweight hood)
     const baseGroup = new THREE.Group();
-    const mainBlock = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.26, 0.44), baseBlueMat);
-    mainBlock.position.y = 0.16;
+    const mainBlock = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.24, 0.46), baseBlueMat);
+    mainBlock.position.y = 0.15;
     mainBlock.castShadow = true;
     mainBlock.receiveShadow = true;
     baseGroup.add(mainBlock);
 
-    const topCap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.36), baseBlueMat);
-    topCap.position.set(-side * 0.08, 0.33, 0);
+    // Sloped aerodynamic nose toward the post
+    const noseSlope = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.42), baseBlueMat);
+    noseSlope.rotation.z = side * 0.42;
+    noseSlope.position.set(-side * 0.28, 0.22, 0);
+    baseGroup.add(noseSlope);
+
+    const topCap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.38), baseNavyMat);
+    topCap.position.set(side * 0.06, 0.31, 0);
     baseGroup.add(topCap);
 
-    // White accent stripe on base
+    // Crisp white & cyan tournament trim stripes
     const stripe = new THREE.Mesh(
-      new THREE.BoxGeometry(0.56, 0.04, 0.46),
-      new THREE.MeshBasicMaterial({ color: '#e2e8f0' })
+      new THREE.BoxGeometry(0.66, 0.034, 0.472),
+      new THREE.MeshBasicMaterial({ color: '#f1f5f9' })
     );
-    stripe.position.y = 0.14;
+    stripe.position.y = 0.13;
     baseGroup.add(stripe);
 
-    // Rubber wheels
-    [[-0.24, -0.22], [0.24, -0.22], [-0.24, 0.22], [0.24, 0.22]].forEach(([wx, wz]) => {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.045, 12), wheelMat);
+    const cyanAccent = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.022, 0.474),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8' })
+    );
+    cyanAccent.position.set(side * 0.06, 0.23, 0);
+    baseGroup.add(cyanAccent);
+
+    // Heavy-duty rubber transport wheels + steel axles
+    [[-0.25, -0.22], [0.25, -0.22], [-0.25, 0.22], [0.25, 0.22]].forEach(([wx, wz]) => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.046, 14), wheelMat);
       wheel.rotation.x = Math.PI / 2;
-      wheel.position.set(wx, 0.055, wz);
+      wheel.position.set(wx, 0.056, wz);
       baseGroup.add(wheel);
     });
 
-    baseGroup.position.set(px + side * 0.38, 0, 0);
+    baseGroup.position.set(px + side * 0.40, 0, 0);
     arenaGroup.add(baseGroup);
   });
 
-  // Net mesh group (supports shake animation on net-cord hits)
+  // Net mesh group with authentic BWF 26mm catenary center sag (1.55m at posts -> 1.524m at center!)
   const netGroup = new THREE.Group();
+  const netSag = COURT.NET_HEIGHT_POST - COURT.NET_HEIGHT_CENTER; // 0.026m
+  const applyNetCatenary = (geo) => {
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const nx = THREE.MathUtils.clamp(pos.getX(i) / COURT.HALF_DOUBLES, -1, 1);
+      // At x = 0: offset = 0 (1.524m); at x = ±3.05: offset = +0.026m (1.55m)!
+      pos.setY(i, pos.getY(i) + netSag * nx * nx);
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    return geo;
+  };
+
+  const netGeo = applyNetCatenary(new THREE.PlaneGeometry(COURT.DOUBLES_WIDTH + 0.06, 0.76, 28, 4));
   const netMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(COURT.DOUBLES_WIDTH + 0.06, 0.76, 20, 4),
+    netGeo,
     new THREE.MeshStandardMaterial({
       map: createNetTexture(),
-      color: '#1e293b',
+      color: '#243247',
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.76,
       side: THREE.DoubleSide,
       roughness: 0.85,
     })
@@ -633,28 +685,34 @@ export function buildArena(scene) {
   netMesh.position.y = COURT.NET_HEIGHT_CENTER - 0.38;
   netGroup.add(netMesh);
 
-  // Crisp white top net tape
+  // Crisp folded white top net tape following exact BWF catenary curve
+  const tapeGeo = applyNetCatenary(new THREE.BoxGeometry(COURT.DOUBLES_WIDTH + 0.1, 0.072, 0.026, 28, 1, 1));
   const netTape = new THREE.Mesh(
-    new THREE.BoxGeometry(COURT.DOUBLES_WIDTH + 0.1, 0.072, 0.026),
+    tapeGeo,
     new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.32 })
   );
   netTape.position.y = COURT.NET_HEIGHT_CENTER;
   netTape.castShadow = true;
   netGroup.add(netTape);
 
+  // Steel tension cord extending from ends of white tape to post pulleys
+  const cordGeo = new THREE.CylinderGeometry(0.0035, 0.0035, COURT.DOUBLES_WIDTH + 0.16, 8);
+  cordGeo.rotateZ(Math.PI / 2);
+  const topSteelCord = new THREE.Mesh(cordGeo, postMat);
+  topSteelCord.position.y = COURT.NET_HEIGHT_POST - 0.002;
+  netGroup.add(topSteelCord);
+
   // Vertical white side tapes aligned with doubles sidelines
   const sideTapeMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.4 });
   [-COURT.HALF_DOUBLES, COURT.HALF_DOUBLES].forEach((sx) => {
-    const st = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.76, 0.024), sideTapeMat);
-    st.position.set(sx, COURT.NET_HEIGHT_CENTER - 0.38, 0);
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.76, 0.026), sideTapeMat);
+    st.position.set(sx, COURT.NET_HEIGHT_POST - 0.38, 0);
     netGroup.add(st);
   });
 
-  // Bottom tension cable
-  const bottomCord = new THREE.Mesh(
-    new THREE.BoxGeometry(COURT.DOUBLES_WIDTH + 0.08, 0.018, 0.016),
-    sideTapeMat
-  );
+  // Bottom tension cable following catenary
+  const bottomGeo = applyNetCatenary(new THREE.BoxGeometry(COURT.DOUBLES_WIDTH + 0.08, 0.018, 0.016, 28, 1, 1));
+  const bottomCord = new THREE.Mesh(bottomGeo, sideTapeMat);
   bottomCord.position.y = COURT.NET_HEIGHT_CENTER - 0.76;
   netGroup.add(bottomCord);
   arenaGroup.add(netGroup);
@@ -744,6 +802,71 @@ export function buildArena(scene) {
     arenaGroup.add(panel);
   });
 
+  // Helper: Articulated Seated Tournament Official (Umpire / Service Judge / Line Judge / Camera Op)
+  const officialSuit = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.62 });
+  const officialPants = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.7 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#f1c29b', roughness: 0.52 });
+  const hairDarkMat = new THREE.MeshStandardMaterial({ color: '#18181b', roughness: 0.7 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.28, metalness: 0.78 });
+
+  const buildSeatedOfficial = (accentCol = '#991b1b', armsForward = false) => {
+    // Local +Z faces forward toward the court! Origin (0,0,0) is seat cushion surface.
+    const g = new THREE.Group();
+    const lapelMat = new THREE.MeshStandardMaterial({ color: accentCol, roughness: 0.55 });
+
+    // Torso & collared polo/blazer lapel
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.12, 0.42, 12), officialSuit);
+    torso.scale.set(1.05, 1, 0.76);
+    torso.position.set(0, 0.22, 0);
+    g.add(torso);
+
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.19), lapelMat);
+    collar.position.set(0, 0.36, 0.02);
+    g.add(collar);
+
+    // Head + Hair Cap
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.102, 12, 10), skinMat);
+    head.scale.set(0.92, 1.06, 0.98);
+    head.position.set(0, 0.54, 0.02);
+    g.add(head);
+
+    const hair = new THREE.Mesh(
+      new THREE.SphereGeometry(0.106, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      hairDarkMat
+    );
+    hair.rotation.x = -0.22;
+    hair.position.set(0, 0.55, 0.015);
+    g.add(hair);
+
+    // Seated arms resting naturally on desk or knees
+    [-0.16, 0.16].forEach((ax) => {
+      const upperA = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.18, 4, 8), officialSuit);
+      upperA.rotation.x = armsForward ? -0.45 : -0.25;
+      upperA.position.set(ax, 0.28, armsForward ? 0.06 : 0.03);
+      g.add(upperA);
+
+      const foreA = new THREE.Mesh(new THREE.CapsuleGeometry(0.030, 0.17, 4, 8), skinMat);
+      foreA.rotation.x = -Math.PI * 0.44;
+      foreA.rotation.y = ax > 0 ? -0.2 : 0.2;
+      foreA.position.set(ax * 0.88, armsForward ? 0.19 : 0.14, armsForward ? 0.22 : 0.17);
+      g.add(foreA);
+    });
+
+    // Seated thighs & lower legs
+    [-0.08, 0.08].forEach((lx) => {
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.22, 4, 8), officialPants);
+      thigh.rotation.x = Math.PI / 2;
+      thigh.position.set(lx, 0.04, 0.14);
+      g.add(thigh);
+
+      const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.040, 0.24, 4, 8), officialPants);
+      calf.position.set(lx, -0.14, 0.27);
+      g.add(calf);
+    });
+
+    return g;
+  };
+
   // ── 6. Authentic Blue A-Frame Umpire Tower (Left Side, Matching Reference Image 1) ──
   const umpireGroup = new THREE.Group();
   const towerBlue = new THREE.MeshStandardMaterial({ color: '#144fa3', roughness: 0.38, metalness: 0.18 });
@@ -768,23 +891,35 @@ export function buildArena(scene) {
   baseBody.receiveShadow = true;
   umpireGroup.add(baseBody);
 
-  // Side stair steps descending slightly outward
+  // Side stair steps + chrome safety handrails
   for (let s = 0; s < 4; s++) {
     const step = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.72), darkMetal);
-    step.position.set(-0.52 - (3 - s) * 0.04, 0.35 + s * 0.34, 0);
+    step.position.set(-0.52 - (3 - s) * 0.05, 0.35 + s * 0.34, 0);
     umpireGroup.add(step);
   }
+  [-0.36, 0.36].forEach((rz) => {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.65, 8), chromeMat);
+    rail.rotation.z = -0.18;
+    rail.position.set(-0.62, 1.22, rz);
+    umpireGroup.add(rail);
+  });
 
-  // Platform deck, writing desk & seat
+  // Platform deck, cockpit safety rails, writing desk & seat
   const deck = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.08, 1.18), darkMetal);
   deck.position.set(0, 1.72, 0);
   umpireGroup.add(deck);
+
+  [-0.54, 0.54].forEach((rz) => {
+    const sideGuard = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.035, 0.035), chromeMat);
+    sideGuard.position.set(-0.04, 2.15, rz);
+    umpireGroup.add(sideGuard);
+  });
 
   const seat = new THREE.Mesh(
     new THREE.BoxGeometry(0.46, 0.09, 0.5),
     new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.5 })
   );
-  seat.position.set(-0.14, 1.98, 0);
+  seat.position.set(-0.14, 1.96, 0);
   umpireGroup.add(seat);
 
   const backrest = new THREE.Mesh(
@@ -794,24 +929,34 @@ export function buildArena(scene) {
   backrest.position.set(-0.36, 2.24, 0);
   umpireGroup.add(backrest);
 
-  // Desk facing court
-  const desk = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.86), darkMetal);
-  desk.position.set(0.38, 2.15, 0);
+  // Desk facing court + digital scoring tablet + gooseneck microphone!
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.92), darkMetal);
+  desk.position.set(0.36, 2.15, 0);
   umpireGroup.add(desk);
 
-  // Seated Umpire silhouette
-  const officialSuit = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.65 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: '#f1c29b', roughness: 0.55 });
-  const uTorso = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.32, 4, 8), officialSuit);
-  uTorso.position.set(-0.12, 2.28, 0);
-  const uHead = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 10), skinMat);
-  uHead.position.set(-0.1, 2.66, 0);
-  umpireGroup.add(uTorso, uHead);
+  const tablet = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.14, 0.24),
+    new THREE.MeshStandardMaterial({ color: '#0f172a', emissive: '#38bdf8', emissiveIntensity: 0.45 })
+  );
+  tablet.rotation.z = 0.55;
+  tablet.position.set(0.32, 2.23, 0.06);
+  umpireGroup.add(tablet);
+
+  const micNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.008, 0.26, 6), darkMetal);
+  micNeck.rotation.z = 0.35;
+  micNeck.position.set(0.30, 2.29, -0.22);
+  umpireGroup.add(micNeck);
+
+  // Articulated Seated Umpire facing +X (toward center net!)
+  const umpireOfficial = buildSeatedOfficial('#1d4ed8', true);
+  umpireOfficial.rotation.y = Math.PI / 2;
+  umpireOfficial.position.set(-0.12, 2.01, 0);
+  umpireGroup.add(umpireOfficial);
 
   umpireGroup.position.set(-4.85, 0, 0);
   arenaGroup.add(umpireGroup);
 
-  // ── 7. Service Judge / Referee Table & Score Box (Right Side, Matching Reference Image 1) ──
+  // ── 7. Service Judge / Referee Table, Shuttlecock Dispenser Tube & Score Box (Right Side) ──
   const refGroup = new THREE.Group();
   const refDesk = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.92, 1.28), [
     umpireFaceMat,
@@ -825,12 +970,41 @@ export function buildArena(scene) {
   refDesk.castShadow = true;
   refGroup.add(refDesk);
 
-  // Seated Service Judge facing net
-  const sjTorso = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.28, 4, 8), officialSuit);
-  sjTorso.position.set(0.42, 0.92, 0);
-  const sjHead = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), skinMat);
-  sjHead.position.set(0.4, 1.28, 0);
-  refGroup.add(sjTorso, sjHead);
+  // Articulated Seated Service Judge facing -X (toward net!)
+  const sjChair = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.44), darkMetal);
+  sjChair.position.set(0.58, 0.24, 0);
+  refGroup.add(sjChair);
+
+  const serviceJudge = buildSeatedOfficial('#0284c7', true);
+  serviceJudge.rotation.y = -Math.PI / 2;
+  serviceJudge.position.set(0.56, 0.50, 0);
+  refGroup.add(serviceJudge);
+
+  // Iconic BWF Transparent Vertical Shuttlecock Dispenser Tube on Stand!
+  const dispenserBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.04, 14), darkMetal);
+  dispenserBase.position.set(-0.15, 0.02, 0.92);
+  const dispenserPole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.52, 8), chromeMat);
+  dispenserPole.position.set(-0.15, 0.28, 0.92);
+  const acrylicTube = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.052, 0.052, 0.68, 14, 1, true),
+    new THREE.MeshStandardMaterial({
+      color: '#e0f2fe',
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.15,
+      side: THREE.DoubleSide,
+    })
+  );
+  acrylicTube.position.set(-0.15, 0.86, 0.92);
+  refGroup.add(dispenserBase, dispenserPole, acrylicTube);
+
+  // Stacked white replacement shuttlecocks visible inside the clear acrylic dispenser!
+  const shuttleWhiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.4 });
+  for (let sc = 0; sc < 7; sc++) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.068, 10, 1, true), shuttleWhiteMat);
+    cone.position.set(-0.15, 0.58 + sc * 0.082, 0.92);
+    refGroup.add(cone);
+  }
 
   // Compact LED court clock / service monitor on stand
   const monitorStand = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.05, 8), darkMetal);
@@ -850,26 +1024,117 @@ export function buildArena(scene) {
   refGroup.position.set(4.85, 0, 0);
   arenaGroup.add(refGroup);
 
-  // ── 8. Seated Line Judges along Far Baseline (Subtle Pro Detail) ──
-  const lineJudgePositions = [
-    [-3.85, -10.55],
-    [-0.05, -10.55],
-    [3.85, -10.55],
+  // ── 8. Articulated Line Judges, Player Towel Boxes, TV Broadcast Cameras & Hawk-Eye Pods ──
+  const lineJudgeSpecs = [
+    [-3.85, -10.55, 0],
+    [-0.05, -10.55, 0],
+    [3.85, -10.55, 0],
+    [-7.35, -3.85, Math.PI / 2],
+    [7.35, 3.85, -Math.PI / 2],
   ];
-  const ljRedAccent = new THREE.MeshStandardMaterial({ color: '#991b1b', roughness: 0.6 });
-  lineJudgePositions.forEach(([lx, lz]) => {
+  lineJudgeSpecs.forEach(([lx, lz, rotY]) => {
     const lj = new THREE.Group();
-    const stool = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.42, 0.44), darkMetal);
-    stool.position.y = 0.21;
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.3, 4, 8), officialSuit);
-    torso.position.y = 0.72;
-    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.26), ljRedAccent);
-    lapel.position.y = 0.78;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), skinMat);
-    head.position.y = 1.08;
-    lj.add(stool, torso, lapel, head);
+    const stool = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.46, 0.42), darkMetal);
+    stool.position.y = 0.23;
+    const backrestLJ = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.36, 0.05), darkMetal);
+    backrestLJ.position.set(0, 0.64, -0.18);
+    const official = buildSeatedOfficial('#b91c1c', false);
+    official.position.y = 0.47;
+    lj.add(stool, backrestLJ, official);
     lj.position.set(lx, 0, lz);
+    lj.rotation.y = rotY;
     arenaGroup.add(lj);
+  });
+
+  // BWF Royal-Blue Player Toweling & Drinks Boxes beside Umpire Chair on Blue Apron
+  const towelWhite = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.8 });
+  const bottleCyan = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.25 });
+  const bottleRed = new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.3 });
+  [-2.45, 2.45].forEach((bz, idx) => {
+    const boxGrp = new THREE.Group();
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.40, 0.72), towerBlue);
+    crate.position.y = 0.20;
+    crate.castShadow = true;
+    boxGrp.add(crate);
+
+    // Recessed inner tray + folded white court towel + 2 sports drink bottles
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.64), darkMetal);
+    tray.position.y = 0.39;
+    const towel = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.08, 0.32), towelWhite);
+    towel.position.set(0.02, 0.44, -0.10);
+    const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.21, 10), bottleCyan);
+    b1.position.set(-0.09, 0.50, 0.16);
+    const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.19, 10), idx === 0 ? bottleRed : bottleCyan);
+    b2.position.set(0.08, 0.49, 0.18);
+    boxGrp.add(tray, towel, b1, b2);
+
+    boxGrp.position.set(-5.35, 0, bz);
+    arenaGroup.add(boxGrp);
+  });
+
+  // Broadcast Cinema TV Cameras on Heavy Tripods + Operators at Far Corners
+  const camBodyMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.38, metalness: 0.65 });
+  const lensGlassMat = new THREE.MeshStandardMaterial({ color: '#1e3a8a', roughness: 0.1, metalness: 0.9 });
+  const tallyRedMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+
+  [
+    [-7.15, -8.85, 0.58],
+    [7.15, -8.85, -0.58],
+  ].forEach(([cx, cz, yaw]) => {
+    const tvCam = new THREE.Group();
+    // 3 angled tripod legs
+    [0, 2.09, 4.18].forEach((ang) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 1.18, 6), darkMetal);
+      leg.position.set(Math.sin(ang) * 0.22, 0.55, Math.cos(ang) * 0.22);
+      leg.rotation.x = Math.cos(ang) * 0.22;
+      leg.rotation.z = -Math.sin(ang) * 0.22;
+      tvCam.add(leg);
+    });
+    // Broadcast camera body, telephoto box lens, matte hood & glowing red LIVE tally light
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.48), camBodyMat);
+    body.position.set(0, 1.24, 0);
+    const boxLens = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.38), darkMetal);
+    boxLens.position.set(0, 1.23, 0.38);
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.04, 14), lensGlassMat);
+    glass.rotation.x = Math.PI / 2;
+    glass.position.set(0, 1.23, 0.57);
+    const tally = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), tallyRedMat);
+    tally.position.set(0, 1.40, 0.20);
+    tvCam.add(body, boxLens, glass, tally);
+
+    // Seated Camera Operator behind viewfinder
+    const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.48, 10), darkMetal);
+    stool.position.set(0, 0.24, -0.52);
+    const camOp = buildSeatedOfficial('#334155', true);
+    camOp.position.set(0, 0.48, -0.52);
+    tvCam.add(stool, camOp);
+
+    tvCam.position.set(cx, 0, cz);
+    tvCam.rotation.y = yaw;
+    arenaGroup.add(tvCam);
+  });
+
+  // Sleek White Hawk-Eye Line-Review Optical Tracking Pods along Perimeter Corners
+  const hawkWhite = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.3, metalness: 0.2 });
+  [
+    [-8.1, -9.55, 0.65],
+    [8.1, -9.55, -0.65],
+    [-8.35, 0.0, Math.PI / 2],
+    [8.35, 0.0, -Math.PI / 2],
+  ].forEach(([hx, hz, hyaw]) => {
+    const pod = new THREE.Group();
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.92, 8), darkMetal);
+    pedestal.position.y = 0.46;
+    const housing = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.16, 6, 10), hawkWhite);
+    housing.rotation.x = Math.PI / 2;
+    housing.position.y = 0.96;
+    const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 10), camBodyMat);
+    eye.rotation.x = Math.PI / 2;
+    eye.position.set(0, 0.96, 0.13);
+    pod.add(pedestal, housing, eye);
+    pod.position.set(hx, 0, hz);
+    pod.rotation.y = hyaw;
+    arenaGroup.add(pod);
   });
 
   // ── 9. Dark Championship Arena Bowl Seating + Dense Instanced Crowd (+10% Stand Visibility) ──
@@ -888,9 +1153,40 @@ export function buildArena(scene) {
     metalness: 0.04,
   });
 
+  const aisleLedMat = new THREE.MeshBasicMaterial({ color: '#f59e0b' });
+  const glassRailMat = new THREE.MeshStandardMaterial({
+    color: '#38bdf8',
+    transparent: true,
+    opacity: 0.16,
+    roughness: 0.15,
+    metalness: 0.5,
+    side: THREE.DoubleSide,
+  });
+
   const specCoords = [];
   const addStandWall = (axis, sign, startDist, width, lowerRows, upperRows) => {
-    // Lower bowl tiers
+    const aisleOffsets = [-6.6, 6.6];
+
+    // Front smoked-glass & brushed-steel stadium safety balustrade (like Reference Image 2!)
+    const railDist = startDist - 0.78;
+    const railTopGeo =
+      axis === 'z'
+        ? new THREE.BoxGeometry(width, 0.05, 0.06)
+        : new THREE.BoxGeometry(0.06, 0.05, width);
+    const railGlassGeo = new THREE.PlaneGeometry(width, 0.78);
+    const topBar = new THREE.Mesh(railTopGeo, chromeMat);
+    const glassPanel = new THREE.Mesh(railGlassGeo, glassRailMat);
+    if (axis === 'z') {
+      topBar.position.set(0, 0.88, sign * railDist);
+      glassPanel.position.set(0, 0.48, sign * railDist);
+    } else {
+      topBar.position.set(sign * railDist, 0.88, 0);
+      glassPanel.position.set(sign * railDist, 0.48, 0);
+      glassPanel.rotation.y = Math.PI / 2;
+    }
+    arenaGroup.add(topBar, glassPanel);
+
+    // Lower bowl tiers with illuminated stair aisles dividing seating sections!
     for (let r = 0; r < lowerRows; r++) {
       const dist = startDist + r * 1.35;
       const y = 0.45 + r * 0.72;
@@ -903,9 +1199,22 @@ export function buildArena(scene) {
       else tier.position.set(sign * dist, y, 0);
       arenaGroup.add(tier);
 
-      // Populate seated spectators along tier
+      // Subtle amber safety step-LED strips marking the stadium stair aisles!
+      for (const ao of aisleOffsets) {
+        const ledGeo =
+          axis === 'z'
+            ? new THREE.BoxGeometry(0.95, 0.025, 0.04)
+            : new THREE.BoxGeometry(0.04, 0.025, 0.95);
+        const led = new THREE.Mesh(ledGeo, aisleLedMat);
+        if (axis === 'z') led.position.set(ao, y + 0.375, sign * (dist - 0.66));
+        else led.position.set(sign * (dist - 0.66), y + 0.375, ao);
+        arenaGroup.add(led);
+      }
+
+      // Populate seated spectators along tier (leaving clean gaps for the stair aisles!)
       const step = 0.92;
       for (let t = -width * 0.46; t <= width * 0.46; t += step) {
+        if (Math.abs(t - aisleOffsets[0]) < 0.78 || Math.abs(t - aisleOffsets[1]) < 0.78) continue;
         if (Math.abs(Math.sin(t * 9.3 + r * 4.7)) < 0.22) continue; // natural empty seats
         const jitter = Math.sin(t * 17.1 + r * 2.3) * 0.12;
         if (axis === 'z') {
@@ -943,6 +1252,7 @@ export function buildArena(scene) {
 
       const step = 1.1;
       for (let t = -width * 0.48; t <= width * 0.48; t += step) {
+        if (Math.abs(t - aisleOffsets[0]) < 0.85 || Math.abs(t - aisleOffsets[1]) < 0.85) continue;
         if (Math.abs(Math.sin(t * 5.7 + r * 7.1)) < 0.32) continue;
         if (axis === 'z') {
           specCoords.push({ x: t, y: y + 0.44, z: sign * dist, phase: Math.random() * Math.PI * 2, dim: true });
